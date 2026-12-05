@@ -6,7 +6,7 @@ import { tr } from "@/i18n";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
 import { requireUser } from "@/server/session";
-import { listGuests, listHouseholds } from "@/server/services/guests";
+import { listGuestGroups, listGuests, listHouseholds } from "@/server/services/guests";
 import { getProject, listAgeGroups } from "@/server/services/projects";
 import { GuestsClient } from "./guests-client";
 
@@ -25,6 +25,7 @@ export default async function GuestsPage({
 
   const { t } = await getServerI18n();
   const ageGroups = listAgeGroups(db, id);
+  const preconfiguredGroups = listGuestGroups(db, id).map((g) => g.name);
   const rawHouseholds = listHouseholds(db, id);
   const rawGuests = listGuests(db, id);
   const hhNameById = new Map(rawHouseholds.map((h) => [h.id, h.name]));
@@ -104,6 +105,7 @@ export default async function GuestsPage({
         projectId={id}
         guests={guestViews}
         ageGroups={ageGroups}
+        preconfiguredGroups={preconfiguredGroups}
         households={householdViews}
         t={t}
       />

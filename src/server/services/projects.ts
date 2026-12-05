@@ -8,6 +8,7 @@ import {
   ageGroups,
   categories,
   costItems,
+  guestGroups,
   guests,
   offers,
   projects,
@@ -100,6 +101,30 @@ export function createProject(db: Db, actor: Actor, input: CreateProjectInput): 
           projectId,
           name: cat.name[locale],
           icon: cat.icon,
+          sortOrder: index,
+          createdBy: actor.id,
+          updatedBy: actor.id,
+        })
+        .run();
+    });
+
+    const p1 = input.partner1?.trim() ?? "";
+    const p2 = input.partner2?.trim() ?? "";
+    const defaultGroups =
+      locale === "en"
+        ? p1 && p2
+          ? [`${p1}'s Family`, `${p2}'s Family`, `${p1}'s Friends`, `${p2}'s Friends`, "Colleagues"]
+          : ["Bride's Family", "Groom's Family", "Friends", "Colleagues"]
+        : p1 && p2
+          ? [`Familie ${p1}`, `Familie ${p2}`, `Freunde ${p1}`, `Freunde ${p2}`, "Arbeitskollegen"]
+          : ["Familie Braut", "Familie Bräutigam", "Freunde", "Arbeitskollegen"];
+
+    defaultGroups.forEach((gName, index) => {
+      tx.insert(guestGroups)
+        .values({
+          id: crypto.randomUUID(),
+          projectId,
+          name: gName,
           sortOrder: index,
           createdBy: actor.id,
           updatedBy: actor.id,
@@ -289,6 +314,24 @@ export function duplicateProject(
           icon: cat.icon,
           sortOrder: cat.sortOrder,
           budgetCents: cat.budgetCents,
+          createdBy: actor.id,
+          updatedBy: actor.id,
+        })
+        .run();
+    }
+
+    const srcGuestGroups = tx
+      .select()
+      .from(guestGroups)
+      .where(eq(guestGroups.projectId, sourceProjectId))
+      .all();
+    for (const gg of srcGuestGroups) {
+      tx.insert(guestGroups)
+        .values({
+          id: crypto.randomUUID(),
+          projectId: newProjectId,
+          name: gg.name,
+          sortOrder: gg.sortOrder,
           createdBy: actor.id,
           updatedBy: actor.id,
         })

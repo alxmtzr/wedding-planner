@@ -15,6 +15,13 @@
       "when": 1796499665692,
       "tag": "0001_guest_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796511440383,
+      "tag": "0002_preconfigured_guest_groups",
+      "breakpoints": true
     }
   ]
 }

@@ -151,16 +151,21 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   const compareShot = shotPath("comparison-desktop.png");
   if (compareShot) await page.screenshot({ path: compareShot, fullPage: true });
 
-  // 6. Guest list: add a grouped guest
+  // 6. Guest list: select preconfigured group from dropdown & create new household via dropdown
   await page.click('a:has-text("Gäste")');
   await expect(page).toHaveURL(/\/guests$/);
   await page.locator('button:has-text("Gast hinzufügen")').first().click();
   await page.fill('input[name="firstName"]', "Anna");
   await page.fill('input[name="lastName"]', "Müller");
-  await page.fill('input[name="groupName"]', "Kommilitonen");
+  // Preconfigured group "Familie Sam" is available directly in the dropdown!
+  await page.selectOption('select[data-combo="groupName"]', "Familie Sam");
+  // Also test "+ Neue Gruppe…" inline creation via dropdown:
+  await page.selectOption('select[data-combo="groupName"]', "__new__");
+  await page.fill('input[data-combo-input="groupName"]', "Kommilitonen");
   await page.selectOption('select[name="rsvp"]', "yes");
   await page.selectOption('select[name="meal"]', "vegetarian");
-  await page.fill('input[name="householdName"]', "Familie Müller");
+  await page.selectOption('select[data-combo="householdName"]', "__new__");
+  await page.fill('input[data-combo-input="householdName"]', "Familie Müller");
   await page.check('input[name="glutenFree"]');
   await page.click('button[type="submit"]:has-text("Speichern")');
   await expect(page.getByText("Anna Müller")).toBeVisible();

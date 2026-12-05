@@ -159,6 +159,20 @@ export const payments = sqliteTable(
   (t) => [index("payments_offer_idx").on(t.offerId)],
 );
 
+export const guestGroups = sqliteTable(
+  "guest_groups",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("guest_groups_project_name_idx").on(t.projectId, t.name)],
+);
+
 export const households = sqliteTable(
   "households",
   {

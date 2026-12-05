@@ -31,7 +31,9 @@ import { clearSessionCookie, getCurrentUser, requireUser, setSessionCookie } fro
 import {
   assignGuestsGroup,
   createGuest,
+  createGuestGroup,
   deleteGuest,
+  deleteGuestGroup,
   deleteHousehold,
   importProjectGuestsCsv,
   renameGuestGroup,
@@ -286,6 +288,7 @@ export async function updateCategoryAction(projectId: string, categoryId: string
   const actor = await requireUser();
   updateCategory(getDb(), actor, categoryId, {
     name: str(fd, "name"),
+    icon: str(fd, "icon") || undefined,
     budgetCents: moneyOrNull(fd, "budget"),
   });
   revalidatePath(`/p/${projectId}`, "layout");
@@ -561,6 +564,28 @@ export async function renameGuestGroupAction(
 ) {
   const actor = await requireUser();
   renameGuestGroup(getDb(), actor, projectId, oldGroupName, newGroupName);
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function createGuestGroupAction(projectId: string, fd: FormData) {
+  const actor = await requireUser();
+  createGuestGroup(getDb(), actor, projectId, str(fd, "name"));
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function renameGuestGroupFormAction(
+  projectId: string,
+  oldGroupName: string,
+  fd: FormData,
+) {
+  const actor = await requireUser();
+  renameGuestGroup(getDb(), actor, projectId, oldGroupName, str(fd, "name"));
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function deleteGuestGroupAction(projectId: string, groupId: string) {
+  const actor = await requireUser();
+  deleteGuestGroup(getDb(), actor, groupId);
   revalidatePath(`/p/${projectId}`, "layout");
 }
 

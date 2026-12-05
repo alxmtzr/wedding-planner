@@ -3,19 +3,23 @@ import { Plus, Trash2 } from "lucide-react";
 import {
   createAgeGroupAction,
   createCategoryAction,
+  createGuestGroupAction,
   deleteAgeGroupAction,
   deleteCategoryAction,
+  deleteGuestGroupAction,
+  renameGuestGroupFormAction,
   updateAgeGroupAction,
   updateCategoryAction,
   updateProjectAction,
 } from "@/app/actions";
-import { CategoryIcon } from "@/components/category-icon";
+import { CategoryIcon, ICON_KEYS } from "@/components/category-icon";
+import { ComboSelect } from "@/components/combo-select";
 import { InfoPopover } from "@/components/info-popover";
 import { Button, Card, Input, SectionHeader, Select } from "@/components/ui";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
 import { requireUser } from "@/server/session";
-import { listGuests } from "@/server/services/guests";
+import { listGuestGroups, listGuests } from "@/server/services/guests";
 import { getProject, listAgeGroups, listCategories } from "@/server/services/projects";
 import { DeleteProjectButton } from "./delete-project-button";
 
@@ -34,6 +38,7 @@ export default async function ProjectSettingsPage({
 
   const { t } = await getServerI18n();
   const ageGroups = listAgeGroups(db, id);
+  const guestGroups = listGuestGroups(db, id);
   const categories = listCategories(db, id);
   const guests = listGuests(db, id);
   const guestCountByGroup = new Map<string, number>();
@@ -158,8 +163,18 @@ export default async function ProjectSettingsPage({
           action={createAgeGroupAction.bind(null, id)}
           className="pt-3 hairline-t flex flex-wrap items-end gap-2"
         >
-          <div className="flex-1 min-w-0 basis-40">
-            <Input name="name" label={t.settings.addAgeGroup} placeholder="z. B. Kleinkind" required />
+          <div className="flex-1 min-w-0 basis-48">
+            <ComboSelect
+              name="name"
+              label={t.settings.addAgeGroup}
+              required
+              options={Object.values(t.pickers.ageGroupPresets).map((p) => ({
+                value: p,
+                label: p,
+              }))}
+              newLabel={t.pickers.ageGroupCustom}
+              newPlaceholder={t.pickers.ageGroupCustomPlaceholder}
+            />
           </div>
           <div className="w-28 shrink-0">
             <Input
@@ -168,6 +183,62 @@ export default async function ProjectSettingsPage({
               min={0}
               label={t.settings.plannedCount}
               defaultValue={0}
+            />
+          </div>
+          <Button type="submit" size="sm">
+            <Plus className="h-4 w-4" />
+            <span>{t.common.add}</span>
+          </Button>
+        </form>
+      </Card>
+
+      {/* Preconfigured Guest Groups */}
+      <Card className="p-4 sm:p-5 space-y-4">
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-base font-semibold">{t.settings.guestGroupsSection}</h2>
+          <InfoPopover
+            title={t.help.guestGroupVsHouseholdTitle}
+            text={t.help.guestGroup}
+          />
+        </div>
+        {guestGroups.length > 0 ? (
+          <div className="divide-y divide-[var(--separator)]">
+            {guestGroups.map((gg) => (
+              <div
+                key={gg.id}
+                className="py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0"
+              >
+                <form
+                  action={renameGuestGroupFormAction.bind(null, id, gg.name)}
+                  className="flex flex-1 min-w-0 items-center gap-2"
+                >
+                  <div className="flex-1 min-w-0">
+                    <Input name="name" defaultValue={gg.name} required />
+                  </div>
+                  <Button type="submit" variant="secondary" size="sm">
+                    {t.common.save}
+                  </Button>
+                </form>
+                <form action={deleteGuestGroupAction.bind(null, id, gg.id)}>
+                  <Button type="submit" variant="ghost" size="sm" title={t.common.delete}>
+                    <Trash2 className="h-4 w-4 text-[var(--muted)] hover:text-[var(--danger)]" />
+                  </Button>
+                </form>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        <form
+          action={createGuestGroupAction.bind(null, id)}
+          className="pt-3 hairline-t flex flex-wrap items-end gap-2"
+        >
+          <div className="flex-1 min-w-0 basis-48">
+            <Input
+              name="name"
+              label={t.settings.addGuestGroup}
+              placeholder={t.pickers.newGroupPlaceholder}
+              required
             />
           </div>
           <Button type="submit" size="sm">
@@ -199,6 +270,15 @@ export default async function ProjectSettingsPage({
                 <div className="flex-1 min-w-0 basis-36">
                   <Input name="name" defaultValue={cat.name} required />
                 </div>
+                <div className="w-36 shrink-0">
+                  <Select name="icon" aria-label={t.pickers.iconLabel} defaultValue={cat.icon}>
+                    {ICON_KEYS.map((key) => (
+                      <option key={key} value={key}>
+                        {t.pickers.icons[key] ?? key}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
                 <div className="w-32 shrink-0">
                   <Input
                     name="budget"
@@ -227,6 +307,15 @@ export default async function ProjectSettingsPage({
         >
           <div className="flex-1 min-w-0 basis-40">
             <Input name="name" label={t.costs.categoryName} required />
+          </div>
+          <div className="w-36 shrink-0">
+            <Select name="icon" label={t.pickers.iconLabel} defaultValue="tag">
+              {ICON_KEYS.map((key) => (
+                <option key={key} value={key}>
+                  {t.pickers.icons[key] ?? key}
+                </option>
+              ))}
+            </Select>
           </div>
           <div className="w-36 shrink-0">
             <Input

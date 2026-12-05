@@ -23,6 +23,7 @@ import {
   updateGuestAction,
 } from "@/app/actions";
 import { InfoPopover } from "@/components/info-popover";
+import { ComboSelect } from "@/components/combo-select";
 import { Sheet } from "@/components/sheet";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
 import { filterGuests, groupGuests, UNGROUPED_FILTER } from "@/domain/guests";
@@ -113,47 +114,37 @@ function GuestFormSheet({
         </div>
 
         <div className="grid sm:grid-cols-2 gap-3">
-          <div>
-            <Input
-              name="groupName"
-              list="guest-group-options"
-              label={t.guests.groupLabel}
-              labelExtra={
-                <InfoPopover
-                  title={t.help.guestGroupVsHouseholdTitle}
-                  text={t.help.guestGroup}
-                />
-              }
-              placeholder={t.guests.groupPlaceholder}
-              defaultValue={existing?.groupName ?? defaultGroupName ?? ""}
-            />
-            <datalist id="guest-group-options">
-              {groupSuggestions.map((grp) => (
-                <option key={grp} value={grp} />
-              ))}
-            </datalist>
-          </div>
+          <ComboSelect
+            name="groupName"
+            label={t.guests.groupLabel}
+            labelExtra={
+              <InfoPopover
+                title={t.help.guestGroupVsHouseholdTitle}
+                text={t.help.guestGroup}
+              />
+            }
+            options={groupSuggestions.map((g) => ({ value: g, label: g }))}
+            defaultValue={existing?.groupName ?? defaultGroupName ?? ""}
+            emptyLabel={t.pickers.noGroup}
+            newLabel={t.pickers.newGroup}
+            newPlaceholder={t.pickers.newGroupPlaceholder}
+          />
 
-          <div>
-            <Input
-              name="householdName"
-              list="household-options"
-              label={t.guests.household}
-              labelExtra={
-                <InfoPopover
-                  title={t.help.guestGroupVsHouseholdTitle}
-                  text={t.help.guestGroup}
-                />
-              }
-              placeholder={t.guests.householdPlaceholder}
-              defaultValue={existing?.householdName ?? ""}
-            />
-            <datalist id="household-options">
-              {households.map((h) => (
-                <option key={h.id} value={h.name} />
-              ))}
-            </datalist>
-          </div>
+          <ComboSelect
+            name="householdName"
+            label={t.guests.household}
+            labelExtra={
+              <InfoPopover
+                title={t.help.guestGroupVsHouseholdTitle}
+                text={t.help.guestGroup}
+              />
+            }
+            options={households.map((h) => ({ value: h.name, label: h.name }))}
+            defaultValue={existing?.householdName ?? ""}
+            emptyLabel={t.pickers.noHousehold}
+            newLabel={t.pickers.newHousehold}
+            newPlaceholder={t.pickers.newHouseholdPlaceholder}
+          />
         </div>
 
         <div className="grid sm:grid-cols-3 gap-3">
@@ -225,10 +216,17 @@ function GuestFormSheet({
 
         {more && (
           <div className="space-y-3 pt-1">
-            <Input
+            <ComboSelect
               name="allergies"
               label={t.guests.allergies}
+              options={Object.values(t.pickers.allergies).map((a) => ({
+                value: a,
+                label: a,
+              }))}
               defaultValue={existing?.allergies ?? ""}
+              emptyLabel={t.pickers.allergyNone}
+              newLabel={t.pickers.allergyCustom}
+              newPlaceholder={t.pickers.allergyCustomPlaceholder}
             />
             <div className="grid grid-cols-2 gap-3">
               <Select
@@ -351,12 +349,14 @@ export function GuestsClient({
   projectId,
   guests,
   ageGroups,
+  preconfiguredGroups,
   households,
   t,
 }: {
   projectId: string;
   guests: GuestView[];
   ageGroups: AgeGroup[];
+  preconfiguredGroups: string[];
   households: HouseholdView[];
   t: Dictionary;
 }) {
@@ -379,6 +379,7 @@ export function GuestsClient({
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkGroupInput, setBulkGroupInput] = useState("");
+  const [bulkResetKey, setBulkResetKey] = useState(0);
   const [pending, startTransition] = useTransition();
 
   const groupNameById = useMemo(
@@ -387,13 +388,13 @@ export function GuestsClient({
   );
 
   const groupSuggestions = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>(preconfiguredGroups);
     for (const g of guests) {
       const trimmed = g.groupName.trim();
       if (trimmed) set.add(trimmed);
     }
     return [...set].sort((a, b) => a.localeCompare(b, "de"));
-  }, [guests]);
+  }, [preconfiguredGroups, guests]);
 
   const visible = useMemo(
     () =>
@@ -428,6 +429,7 @@ export function GuestsClient({
       await assignGuestsGroupAction(projectId, selectedIds, targetGroup);
       setSelectedIds([]);
       setBulkGroupInput("");
+      setBulkResetKey((k) => k + 1);
       if (targetGroup.trim()) setViewMode("grouped");
     });
   };
@@ -679,19 +681,17 @@ export function GuestsClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <input
-              type="text"
-              list="bulk-group-options"
-              value={bulkGroupInput}
-              onChange={(e) => setBulkGroupInput(e.target.value)}
-              placeholder={t.guests.groupPlaceholder}
-              className="min-h-9 px-3 rounded-xl bg-[var(--surface-subtle)] text-base sm:text-xs flex-1 sm:w-52 min-w-0 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
-            />
-            <datalist id="bulk-group-options">
-              {groupSuggestions.map((grp) => (
-                <option key={grp} value={grp} />
-              ))}
-            </datalist>
+            <div className="w-full sm:w-64 min-w-0">
+              <ComboSelect
+                key={bulkResetKey}
+                name="bulkGroup"
+                options={groupSuggestions.map((g) => ({ value: g, label: g }))}
+                emptyLabel={t.pickers.chooseGroup}
+                newLabel={t.pickers.newGroup}
+                newPlaceholder={t.pickers.newGroupPlaceholder}
+                onValueChange={setBulkGroupInput}
+              />
+            </div>
 
             <Button
               type="button"
