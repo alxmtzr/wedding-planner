@@ -233,4 +233,61 @@ describe("buildComparison", () => {
     expect(buildComparison([{ id: "a", totals: farm }], []).cheapestOfferIds).toEqual([]);
     expect(buildComparison([], []).rows).toEqual([]);
   });
+
+  it("handles venue-included perks (0 €), surcharges and external fallback costs", () => {
+    const villa = computeOffer(
+      [
+        item({ categoryId: "location", label: "Saalmiete", amountCents: 350000 }),
+        item({ categoryId: "catering", label: "Haus-Menü", amountCents: 760000 }),
+        item({ categoryId: "music", label: "Musikanlage", amountCents: 0 }),
+        item({ categoryId: "photo", label: "Fotoecke", amountCents: 35000 }),
+      ],
+      headcount,
+    );
+    const barn = computeOffer(
+      [
+        item({ categoryId: "location", label: "Scheune", amountCents: 420000 }),
+        item({ categoryId: "photo", label: "Fotobox inklusive", amountCents: 0 }),
+      ],
+      headcount,
+    );
+
+    // Without external fallbacks: tracks uncovered categories and highlights 0 € included perks.
+    const raw = buildComparison(
+      [
+        { id: "villa", totals: villa },
+        { id: "barn", totals: barn },
+      ],
+      ["location", "catering", "music", "photo"],
+    );
+    expect(raw.uncoveredCategoryIds).toEqual(["catering", "music"]);
+    const musicRow = raw.rows.find((r) => r.categoryId === "music")!;
+    expect(musicRow.cells).toEqual({ villa: 0, barn: null });
+    expect(musicRow.itemLabels).toEqual({ villa: ["Musikanlage"], barn: [] });
+    expect(musicRow.lowestOfferIds).toEqual(["villa"]);
+
+    const photoRow = raw.rows.find((r) => r.categoryId === "photo")!;
+    expect(photoRow.cells).toEqual({ villa: 35000, barn: 0 });
+    expect(photoRow.lowestOfferIds).toEqual(["barn"]);
+
+    // With external fallback costs for missing categories (catering 8000 €, sound system 400 €):
+    // barn becomes 4200 + 8000 + 400 = 12600 € vs villa 11450 € -> villa is genuinely cheaper!
+    const fair = buildComparison(
+      [
+        { id: "villa", totals: villa },
+        { id: "barn", totals: barn },
+      ],
+      ["location", "catering", "music", "photo"],
+      { externalCategoryCosts: { catering: 800000, music: 40000 } },
+    );
+    expect(fair.externalAddOnTotals).toEqual({ villa: 0, barn: 840000 });
+    expect(fair.effectiveTotals).toEqual({ villa: 1145000, barn: 1260000 });
+    expect(fair.cheapestOfferIds).toEqual(["villa"]);
+    expect(fair.differenceToCheapest).toEqual({ villa: 0, barn: 115000 });
+
+    // Zero-headcount edge case for effectivePerGuest.
+    const noGuests = computeOffer([item({ categoryId: "location", amountCents: 100 })], { adult: 0 });
+    const zeroTable = buildComparison([{ id: "x", totals: noGuests }], []);
+    expect(zeroTable.effectivePerGuest.x).toBeNull();
+  });
 });

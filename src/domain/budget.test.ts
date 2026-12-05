@@ -58,10 +58,11 @@ describe("computeBudget", () => {
     expect(s.overlaps).toEqual([]);
   });
 
-  it("reports overlaps when a category is covered by several active offers", () => {
+  it("reports overlaps when a category is covered by several active offers, ignoring 0 € perks", () => {
     const offers = [
-      offer({ id: "castle", isSelected: true, byCategory: { location: 1, catering: 2 } }),
+      offer({ id: "castle", isSelected: true, byCategory: { location: 1, catering: 2, music: 0 } }),
       offer({ id: "chef", categoryId: "catering", isSelected: true, byCategory: { catering: 3 } }),
+      offer({ id: "dj", categoryId: "music", isSelected: true, byCategory: { music: 120000 } }),
     ];
     const s = computeBudget(null, categories, offers, []);
     expect(s.overlaps).toEqual([{ categoryId: "catering", offerIds: ["castle", "chef"] }]);

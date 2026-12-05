@@ -88,7 +88,9 @@ export function computeBudget(
     if (!isActiveOffer(offer)) continue;
     for (const [categoryId, amount] of Object.entries(offer.byCategory)) {
       planned[categoryId] = (planned[categoryId] ?? 0) + amount;
-      (contributors[categoryId] ??= []).push(offer.id);
+      if (amount !== 0) {
+        (contributors[categoryId] ??= []).push(offer.id);
+      }
       if (offer.status === "booked") booked[categoryId] = (booked[categoryId] ?? 0) + amount;
     }
   }

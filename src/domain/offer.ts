@@ -5,7 +5,8 @@ import { BASE_ITEM_TYPES, type Cents, type CostItem, type Headcount, type Id } f
 export interface ItemResult {
   itemId: Id;
   categoryId: Id;
-  /** Amount after applying the item rules. Discounts are negative. */
+  label: string;
+  /** Amount after applying the item rules. Discounts are negative; 0 means included at no extra cost. */
   amountCents: Cents;
   /** False if the item is optional and switched off. */
   counted: boolean;
@@ -17,6 +18,8 @@ export interface OfferTotals {
   perGuestCents: Cents | null;
   headcount: number;
   byCategory: Record<Id, Cents>;
+  /** Counted item labels grouped by category (e.g. "Sound system", "Photo corner"). */
+  labelsByCategory: Record<Id, string[]>;
   items: ItemResult[];
   /** True if the offer has a capacity and the headcount exceeds it. */
   overCapacity: boolean;
@@ -80,7 +83,13 @@ export function computeOffer(
     const amount = computeBaseItem(item, headcount);
     const counted = isCounted(item);
     if (counted) baseResults.push({ item, amount });
-    results.set(item.id, { itemId: item.id, categoryId: item.categoryId, amountCents: amount, counted });
+    results.set(item.id, {
+      itemId: item.id,
+      categoryId: item.categoryId,
+      label: item.label,
+      amountCents: amount,
+      counted,
+    });
   }
 
   for (const item of items) {
@@ -89,6 +98,7 @@ export function computeOffer(
       results.set(item.id, {
         itemId: item.id,
         categoryId: item.categoryId,
+        label: item.label,
         amountCents: amount,
         counted: isCounted(item),
       });
@@ -100,6 +110,7 @@ export function computeOffer(
       results.set(item.id, {
         itemId: item.id,
         categoryId: item.categoryId,
+        label: item.label,
         amountCents: reduction === 0 ? 0 : -reduction,
         counted: isCounted(item),
       });
@@ -109,11 +120,13 @@ export function computeOffer(
   // Keep the original item order.
   const ordered = items.map((i) => results.get(i.id)!);
   const byCategory: Record<Id, Cents> = {};
+  const labelsByCategory: Record<Id, string[]> = {};
   let total = 0;
   for (const r of ordered) {
     if (!r.counted) continue;
     total += r.amountCents;
     byCategory[r.categoryId] = (byCategory[r.categoryId] ?? 0) + r.amountCents;
+    (labelsByCategory[r.categoryId] ??= []).push(r.label);
   }
 
   const people = totalHeadcount(headcount);
@@ -122,6 +135,7 @@ export function computeOffer(
     perGuestCents: people > 0 ? roundCents(total / people) : null,
     headcount: people,
     byCategory,
+    labelsByCategory,
     items: ordered,
     overCapacity: capacity !== null && capacity > 0 && people > capacity,
   };

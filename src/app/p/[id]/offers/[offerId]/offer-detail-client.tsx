@@ -53,6 +53,13 @@ export function CostItemFormSheet({
   trigger: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [label, setLabel] = useState(existing?.label ?? "");
+  const [selectedCategoryId, setSelectedCategoryId] = useState(
+    existing?.categoryId ?? defaultCategoryId,
+  );
+  const [includedFree, setIncludedFree] = useState(
+    Boolean(existing && existing.type === "flat" && existing.amountCents === 0),
+  );
   const [type, setType] = useState<CostItemType>(existing?.type ?? "flat");
   const [unitPrice, setUnitPrice] = useState(
     existing ? String(existing.amountCents / 100) : "",
@@ -70,6 +77,21 @@ export function CostItemFormSheet({
   const [discountPercentMode, setDiscountPercentMode] = useState(
     existing?.type === "discount" && existing.percent > 0,
   );
+
+  const presets: { label: string; match: RegExp }[] = [
+    { label: t.costs.venuePresets.catering, match: /catering|essen|food/i },
+    { label: t.costs.venuePresets.drinks, match: /getränk|drink|bar/i },
+    { label: t.costs.venuePresets.sound, match: /musik|music|dj/i },
+    { label: t.costs.venuePresets.photobooth, match: /foto|photo/i },
+    { label: t.costs.venuePresets.decor, match: /floristik|flower|deko|decor/i },
+    { label: t.costs.venuePresets.cleaning, match: /location|venue/i },
+  ];
+
+  const applyPreset = (preset: { label: string; match: RegExp }) => {
+    setLabel(preset.label);
+    const matched = categories.find((c) => preset.match.test(c.name));
+    if (matched) setSelectedCategoryId(matched.id);
+  };
 
   const applyQuickHalfChild = () => {
     const baseCents = parseMoney(unitPrice) ?? 0;
@@ -106,46 +128,107 @@ export function CostItemFormSheet({
         }}
         className="space-y-4"
       >
+        {!existing ? (
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-medium text-[var(--muted)]">
+              {t.costs.quickVenuePerks}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {presets.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => applyPreset(p)}
+                  className="px-2.5 py-1 rounded-full bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] text-xs font-medium transition-colors cursor-pointer"
+                >
+                  + {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         <Input
           name="label"
           label={t.costs.itemLabel}
           placeholder={t.costs.itemLabelPlaceholder}
-          defaultValue={existing?.label ?? ""}
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
           required
           autoFocus
         />
 
-        <div className="grid grid-cols-2 gap-3">
-          <Select
-            name="type"
-            label={t.costs.itemType}
-            value={type}
-            onChange={(e) => setType(e.target.value as CostItemType)}
-          >
-            {(Object.keys(t.costs.itemTypes) as CostItemType[]).map((tp) => (
-              <option key={tp} value={tp}>
-                {t.costs.itemTypes[tp]}
-              </option>
-            ))}
-          </Select>
+        <label className="flex items-center gap-2.5 rounded-xl bg-[var(--surface-subtle)] px-3.5 py-2.5 text-sm font-medium cursor-pointer">
+          <input
+            type="checkbox"
+            checked={includedFree}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setIncludedFree(checked);
+              if (checked) {
+                setType("flat");
+                setUnitPrice("0");
+              } else if (unitPrice === "0") {
+                setUnitPrice("");
+              }
+            }}
+            className="h-4 w-4 rounded accent-[var(--ok)]"
+          />
+          <span>{t.costs.includedToggle}</span>
+        </label>
 
-          <Select
-            name="categoryId"
-            label={t.costs.itemCategory}
-            defaultValue={existing?.categoryId ?? defaultCategoryId}
-          >
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-        </div>
+        {includedFree ? (
+          <>
+            <input type="hidden" name="type" value="flat" />
+            <input type="hidden" name="amount" value="0" />
+            <Select
+              name="categoryId"
+              label={t.costs.itemCategory}
+              value={selectedCategoryId}
+              onChange={(e) => setSelectedCategoryId(e.target.value)}
+            >
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            <Select
+              name="type"
+              label={t.costs.itemType}
+              value={type}
+              onChange={(e) => setType(e.target.value as CostItemType)}
+            >
+              {(Object.keys(t.costs.itemTypes) as CostItemType[]).map((tp) => (
+                <option key={tp} value={tp}>
+                  {t.costs.itemTypes[tp]}
+                </option>
+              ))}
+            </Select>
 
-        {(type === "flat" ||
-          type === "per_person" ||
-          type === "per_hour" ||
-          type === "per_unit") && (
+            <Select
+              name="categoryId"
+              label={t.costs.itemCategory}
+              value={selectedCategoryId}
+              onChange={(e) => setSelectedCategoryId(e.target.value)}
+            >
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
+
+        {!includedFree &&
+          (type === "flat" ||
+            type === "per_person" ||
+            type === "per_hour" ||
+            type === "per_unit") && (
           <div className="grid grid-cols-2 gap-3">
             <div className={type === "flat" || type === "per_person" ? "col-span-2" : ""}>
               <Input
@@ -538,6 +621,9 @@ export function OfferItemsAndPaymentsClient({
   const totalGuests = Object.values(headcount).reduce((a, b) => a + b, 0);
 
   const describeFormula = (item: CostItem): string => {
+    if (item.type !== "discount" && item.amountCents === 0 && item.percent === 0) {
+      return t.costs.includedNoExtra;
+    }
     switch (item.type) {
       case "flat":
         return t.costs.itemTypes.flat;
@@ -661,13 +747,19 @@ export function OfferItemsAndPaymentsClient({
                       />
                     ) : null}
 
-                    <span
-                      className={`text-sm font-semibold tabular min-w-24 text-right ${
-                        res.amountCents < 0 ? "text-[var(--ok)]" : ""
-                      }`}
-                    >
-                      {formatMoney(res.amountCents, locale)}
-                    </span>
+                    {item.type !== "discount" && res.amountCents === 0 ? (
+                      <span className="min-w-24 text-right">
+                        <Badge tone="ok">{t.costs.includedNoExtra}</Badge>
+                      </span>
+                    ) : (
+                      <span
+                        className={`text-sm font-semibold tabular min-w-24 text-right ${
+                          res.amountCents < 0 ? "text-[var(--ok)]" : ""
+                        }`}
+                      >
+                        {formatMoney(res.amountCents, locale)}
+                      </span>
+                    )}
 
                     <CostItemFormSheet
                       projectId={projectId}
