@@ -47,6 +47,9 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   circle: Circle,
 };
 
+/** Icon keys available when creating or editing a category. */
+export const ICON_KEYS = Object.keys(ICONS);
+
 export function CategoryIcon({
   icon,
   className = "h-4 w-4",

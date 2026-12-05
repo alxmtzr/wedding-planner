@@ -10,6 +10,7 @@ import {
   toggleTaskDoneAction,
 } from "@/app/actions";
 import { InfoPopover } from "@/components/info-popover";
+import { ComboSelect } from "@/components/combo-select";
 import { Sheet } from "@/components/sheet";
 import { SortableList } from "@/components/sortable-list";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
@@ -65,17 +66,23 @@ export function NewTaskSheet({
         />
         <div className="grid sm:grid-cols-2 gap-3">
           <Input name="dueDate" type="date" label={t.tasks.explicitDueDate} />
-          <Input
+          <ComboSelect
             name="relativeOffsetDays"
-            type="number"
-            label={t.tasks.relativeOffset}
+            label={t.pickers.offsetLabel}
             labelExtra={
               <InfoPopover
                 title={t.help.relativeTaskDueTitle}
                 text={t.help.relativeTaskDue}
               />
             }
-            placeholder="-90"
+            options={Object.entries(t.pickers.offsets).map(([value, label]) => ({
+              value,
+              label,
+            }))}
+            emptyLabel={t.pickers.offsetNone}
+            newLabel={t.pickers.offsetCustom}
+            newPlaceholder={t.pickers.offsetCustomPlaceholder}
+            newInputType="number"
           />
         </div>
         <Select name="assigneeId" label={t.tasks.assignee} defaultValue="">

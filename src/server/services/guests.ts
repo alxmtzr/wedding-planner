@@ -5,8 +5,80 @@ import { guestsToCsv, parseGuestCsv, type CsvGuest } from "@/domain/csv";
 import type { Circle, Meal, Rsvp, Side } from "@/domain/types";
 import { recordAudit, type Actor } from "../audit";
 import type { Db } from "../db/client";
-import { guests, households } from "../db/schema";
+import { guestGroups, guests, households } from "../db/schema";
 import { listAgeGroups } from "./projects";
+
+export function listGuestGroups(db: Db, projectId: string) {
+  return db
+    .select()
+    .from(guestGroups)
+    .where(eq(guestGroups.projectId, projectId))
+    .orderBy(asc(guestGroups.sortOrder), asc(guestGroups.name))
+    .all();
+}
+
+/** Ensures a non-empty guest group is registered in preconfigured `guest_groups`. */
+export function ensureGuestGroup(
+  tx: Pick<Db, "select" | "insert">,
+  actorId: string,
+  projectId: string,
+  name: string,
+): void {
+  const trimmed = name.trim();
+  if (!trimmed) return;
+  const existing = tx
+    .select()
+    .from(guestGroups)
+    .where(and(eq(guestGroups.projectId, projectId), eq(guestGroups.name, trimmed)))
+    .get();
+  if (existing) return;
+  tx.insert(guestGroups)
+    .values({
+      id: crypto.randomUUID(),
+      projectId,
+      name: trimmed,
+      createdBy: actorId,
+      updatedBy: actorId,
+    })
+    .run();
+}
+
+export function createGuestGroup(db: Db, actor: Actor, projectId: string, name: string): void {
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error("Group name is required");
+  db.transaction((tx) => {
+    ensureGuestGroup(tx, actor.id, projectId, trimmed);
+    recordAudit(tx, {
+      projectId,
+      userId: actor.id,
+      entity: "guest_group",
+      entityId: projectId,
+      action: "create",
+      summary: trimmed,
+    });
+  });
+}
+
+export function deleteGuestGroup(db: Db, actor: Actor, groupId: string): void {
+  const row = db.select().from(guestGroups).where(eq(guestGroups.id, groupId)).get();
+  if (!row) throw new Error("Guest group not found");
+  const now = new Date().toISOString();
+  db.transaction((tx) => {
+    tx.delete(guestGroups).where(eq(guestGroups.id, groupId)).run();
+    tx.update(guests)
+      .set({ groupName: "", updatedAt: now, updatedBy: actor.id })
+      .where(and(eq(guests.projectId, row.projectId), eq(guests.groupName, row.name)))
+      .run();
+    recordAudit(tx, {
+      projectId: row.projectId,
+      userId: actor.id,
+      entity: "guest_group",
+      entityId: groupId,
+      action: "delete",
+      summary: row.name,
+    });
+  });
+}
 
 export function listHouseholds(db: Db, projectId: string) {
   return db
@@ -146,6 +218,8 @@ export function createGuest(db: Db, actor: Actor, input: GuestInput): string {
       input.householdName ?? "",
       input.householdAddress ?? "",
     );
+    const groupName = input.groupName?.trim() ?? "";
+    ensureGuestGroup(tx, actor.id, input.projectId, groupName);
     tx.insert(guests)
       .values({
         id,
@@ -153,7 +227,7 @@ export function createGuest(db: Db, actor: Actor, input: GuestInput): string {
         householdId,
         firstName,
         lastName,
-        groupName: input.groupName?.trim() ?? "",
+        groupName,
         ageGroupId: input.ageGroupId,
         rsvp: input.rsvp ?? "pending",
         meal: input.meal ?? "unknown",
@@ -202,7 +276,10 @@ export function updateGuest(
       values.firstName = trimmed;
     }
     if (patch.lastName !== undefined) values.lastName = patch.lastName.trim();
-    if (patch.groupName !== undefined) values.groupName = patch.groupName.trim();
+    if (patch.groupName !== undefined) {
+      values.groupName = patch.groupName.trim();
+      ensureGuestGroup(tx, actor.id, row.projectId, values.groupName);
+    }
     if (patch.ageGroupId !== undefined) values.ageGroupId = patch.ageGroupId;
     if (patch.householdName !== undefined) {
       values.householdId = ensureHousehold(
@@ -291,6 +368,8 @@ export function importProjectGuestsCsv(
   db.transaction((tx) => {
     for (const g of parsed.guests) {
       const householdId = ensureHousehold(tx, actor.id, projectId, g.household);
+      const groupName = g.groupName?.trim() ?? "";
+      ensureGuestGroup(tx, actor.id, projectId, groupName);
       tx.insert(guests)
         .values({
           id: crypto.randomUUID(),
@@ -298,7 +377,7 @@ export function importProjectGuestsCsv(
           householdId,
           firstName: g.firstName,
           lastName: g.lastName,
-          groupName: g.groupName?.trim() ?? "",
+          groupName,
           ageGroupId: g.ageGroupId,
           rsvp: g.rsvp,
           meal: g.meal,
@@ -340,6 +419,7 @@ export function assignGuestsGroup(
   const trimmed = groupName.trim();
   const now = new Date().toISOString();
   db.transaction((tx) => {
+    ensureGuestGroup(tx, actor.id, projectId, trimmed);
     tx.update(guests)
       .set({ groupName: trimmed, updatedAt: now, updatedBy: actor.id })
       .where(and(eq(guests.projectId, projectId), inArray(guests.id, [...guestIds])))
@@ -369,6 +449,36 @@ export function renameGuestGroup(
   if (from === to) return;
   const now = new Date().toISOString();
   db.transaction((tx) => {
+    if (!to) {
+      tx.delete(guestGroups)
+        .where(and(eq(guestGroups.projectId, projectId), eq(guestGroups.name, from)))
+        .run();
+    } else {
+      const targetExists = tx
+        .select()
+        .from(guestGroups)
+        .where(and(eq(guestGroups.projectId, projectId), eq(guestGroups.name, to)))
+        .get();
+      if (targetExists) {
+        tx.delete(guestGroups)
+          .where(and(eq(guestGroups.projectId, projectId), eq(guestGroups.name, from)))
+          .run();
+      } else {
+        const srcGroup = tx
+          .select()
+          .from(guestGroups)
+          .where(and(eq(guestGroups.projectId, projectId), eq(guestGroups.name, from)))
+          .get();
+        if (srcGroup) {
+          tx.update(guestGroups)
+            .set({ name: to, updatedAt: now, updatedBy: actor.id })
+            .where(eq(guestGroups.id, srcGroup.id))
+            .run();
+        } else {
+          ensureGuestGroup(tx, actor.id, projectId, to);
+        }
+      }
+    }
     tx.update(guests)
       .set({ groupName: to, updatedAt: now, updatedBy: actor.id })
       .where(and(eq(guests.projectId, projectId), eq(guests.groupName, from)))

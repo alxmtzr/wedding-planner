@@ -23,6 +23,7 @@ import {
   updateOfferAction,
 } from "@/app/actions";
 import { InfoPopover } from "@/components/info-popover";
+import { ComboSelect } from "@/components/combo-select";
 import { Sheet } from "@/components/sheet";
 import { SortableList } from "@/components/sortable-list";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
@@ -911,7 +912,17 @@ export function OfferItemsAndPaymentsClient({
                 }}
                 className="space-y-4"
               >
-                <Input name="label" label={t.costs.paymentLabel} required autoFocus />
+                <ComboSelect
+                  name="label"
+                  label={t.pickers.paymentTypeLabel}
+                  required
+                  options={Object.values(t.pickers.payments).map((l) => ({
+                    value: l,
+                    label: l,
+                  }))}
+                  newLabel={t.pickers.paymentCustom}
+                  newPlaceholder={t.pickers.paymentCustomPlaceholder}
+                />
                 <div className="grid sm:grid-cols-2 gap-3">
                   <Input
                     name="amount"

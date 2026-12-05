@@ -9,7 +9,7 @@ import type { Headcount } from "@/domain/types";
 import { listAuditFeed, type AuditFeedItem } from "../audit";
 import { listUsers } from "../auth";
 import type { Db } from "../db/client";
-import { listGuests, listHouseholds } from "./guests";
+import { listGuestGroups, listGuests, listHouseholds } from "./guests";
 import { listCostItemsForOffers, listOffersForProject, listPaymentsForOffers } from "./offers";
 import { getProject, listAgeGroups, listCategories, listProjects } from "./projects";
 import { listTasks } from "./tasks";
@@ -138,6 +138,7 @@ export function exportAllDataJson(db: Db) {
         offers,
         costItems: listCostItemsForOffers(db, offerIds),
         payments: listPaymentsForOffers(db, offerIds),
+        guestGroups: listGuestGroups(db, p.id),
         households: listHouseholds(db, p.id),
         guests: listGuests(db, p.id),
         tasks: listTasks(db, p.id),

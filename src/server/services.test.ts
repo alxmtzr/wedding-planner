@@ -20,10 +20,13 @@ import { openDatabase } from "./db/client";
 import {
   assignGuestsGroup,
   createGuest,
+  createGuestGroup,
   deleteGuest,
+  deleteGuestGroup,
   deleteHousehold,
   exportProjectGuestsCsv,
   importProjectGuestsCsv,
+  listGuestGroups,
   listGuests,
   listHouseholds,
   renameGuestGroup,
@@ -313,10 +316,16 @@ describe("server services & database integration", () => {
       expect(csv).toContain("Anna");
       expect(listGuests(db, pid)).toHaveLength(3);
 
-      // Custom guest groups: bulk assign & rename.
+      // Preconfigured & custom guest groups: seeded defaults, create, bulk assign, rename & delete.
+      expect(listGuestGroups(db, pid).map((g) => g.name)).toContain("Familie Sam");
+      createGuestGroup(db, sam, pid, "Sportverein");
+      const sportGroup = listGuestGroups(db, pid).find((g) => g.name === "Sportverein")!;
+      deleteGuestGroup(db, sam, sportGroup.id);
+
       assignGuestsGroup(db, sam, pid, [annaId], "Freunde Studium");
       renameGuestGroup(db, robin, pid, "Freunde Studium", "Kommilitonen");
       expect(listGuests(db, pid).find((g) => g.id === annaId)?.groupName).toBe("Kommilitonen");
+      expect(listGuestGroups(db, pid).map((g) => g.name)).toContain("Kommilitonen");
 
       // Switch headcount to guest_list and verify snapshot calculations.
       updateProject(db, sam, pid, { headcountMode: "guest_list" });
