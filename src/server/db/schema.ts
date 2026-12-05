@@ -183,6 +183,7 @@ export const guests = sqliteTable(
     householdId: text("household_id").references(() => households.id, { onDelete: "set null" }),
     firstName: text("first_name").notNull(),
     lastName: text("last_name").notNull().default(""),
+    groupName: text("group_name").notNull().default(""),
     ageGroupId: text("age_group_id")
       .notNull()
       .references(() => ageGroups.id, { onDelete: "restrict" }),

@@ -29,10 +29,12 @@ import { runDatabaseBackup } from "@/server/backup";
 import { getConnection, getDb } from "@/server/db/client";
 import { clearSessionCookie, getCurrentUser, requireUser, setSessionCookie } from "@/server/session";
 import {
+  assignGuestsGroup,
   createGuest,
   deleteGuest,
   deleteHousehold,
   importProjectGuestsCsv,
+  renameGuestGroup,
   updateGuest,
   updateHousehold,
 } from "@/server/services/guests";
@@ -475,6 +477,7 @@ export async function createGuestAction(projectId: string, fd: FormData) {
     projectId,
     firstName: str(fd, "firstName"),
     lastName: str(fd, "lastName"),
+    groupName: str(fd, "groupName"),
     ageGroupId: str(fd, "ageGroupId"),
     householdName: str(fd, "householdName"),
     householdAddress: str(fd, "householdAddress"),
@@ -497,6 +500,7 @@ export async function updateGuestAction(projectId: string, guestId: string, fd: 
   updateGuest(getDb(), actor, guestId, {
     firstName: str(fd, "firstName"),
     lastName: str(fd, "lastName"),
+    groupName: str(fd, "groupName"),
     ageGroupId: str(fd, "ageGroupId"),
     householdName: str(fd, "householdName"),
     rsvp: (str(fd, "rsvp") || "pending") as Rsvp,
@@ -534,6 +538,26 @@ export async function householdRsvpAction(projectId: string, householdId: string
 export async function deleteHouseholdAction(projectId: string, householdId: string) {
   const actor = await requireUser();
   deleteHousehold(getDb(), actor, householdId);
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function assignGuestsGroupAction(
+  projectId: string,
+  guestIds: string[],
+  groupName: string,
+) {
+  const actor = await requireUser();
+  assignGuestsGroup(getDb(), actor, projectId, guestIds, groupName);
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function renameGuestGroupAction(
+  projectId: string,
+  oldGroupName: string,
+  newGroupName: string,
+) {
+  const actor = await requireUser();
+  renameGuestGroup(getDb(), actor, projectId, oldGroupName, newGroupName);
   revalidatePath(`/p/${projectId}`, "layout");
 }
 

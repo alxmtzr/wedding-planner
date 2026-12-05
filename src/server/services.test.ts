@@ -18,6 +18,7 @@ import {
 import { runDatabaseBackup } from "./backup";
 import { openDatabase } from "./db/client";
 import {
+  assignGuestsGroup,
   createGuest,
   deleteGuest,
   deleteHousehold,
@@ -25,6 +26,7 @@ import {
   importProjectGuestsCsv,
   listGuests,
   listHouseholds,
+  renameGuestGroup,
   updateGuest,
   updateHousehold,
 } from "./services/guests";
@@ -301,6 +303,11 @@ describe("server services & database integration", () => {
       expect(imported).toEqual({ imported: 2, errors: [] });
       expect(csv).toContain("Anna");
       expect(listGuests(db, pid)).toHaveLength(3);
+
+      // Custom guest groups: bulk assign & rename.
+      assignGuestsGroup(db, sam, pid, [annaId], "Freunde Studium");
+      renameGuestGroup(db, robin, pid, "Freunde Studium", "Kommilitonen");
+      expect(listGuests(db, pid).find((g) => g.id === annaId)?.groupName).toBe("Kommilitonen");
 
       // Switch headcount to guest_list and verify snapshot calculations.
       updateProject(db, sam, pid, { headcountMode: "guest_list" });

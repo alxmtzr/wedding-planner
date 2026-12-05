@@ -23,6 +23,7 @@ const anna: CsvGuest = {
   email: "anna@example.com",
   invitationSent: true,
   notes: 'Sagt "Hallo"\nzweite Zeile',
+  groupName: "Familie Braut",
 };
 
 describe("csv", () => {

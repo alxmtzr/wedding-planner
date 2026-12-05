@@ -34,6 +34,7 @@ export default async function GuestsPage({
     id: g.id,
     firstName: g.firstName,
     lastName: g.lastName,
+    groupName: g.groupName,
     ageGroupId: g.ageGroupId,
     householdId: g.householdId,
     householdName: g.householdId ? (hhNameById.get(g.householdId) ?? null) : null,
