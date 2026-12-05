@@ -91,9 +91,9 @@ export default async function AccountSettingsPage() {
 
           <AddUserForm t={t} />
 
-          <div className="pt-3 hairline-t space-y-1.5">
+          <div className="pt-3 hairline-t space-y-1.5 min-w-0">
             <p className="text-xs text-[var(--muted)]">{t.settings.cliResetHint}</p>
-            <code className="block rounded-xl bg-[var(--surface-subtle)] px-3 py-2 text-xs font-mono overflow-x-auto">
+            <code className="block max-w-full rounded-xl bg-[var(--surface-subtle)] px-3 py-2 text-xs font-mono overflow-x-auto whitespace-nowrap">
               docker exec wedding-planner node dist-cli/reset-password.js &lt;username&gt; &lt;new-password&gt;
             </code>
           </div>

@@ -8,34 +8,55 @@ export function cn(...inputs: ClassValue[]) {
 
 export function Card({
   className,
+  interactive = false,
   children,
 }: {
   className?: string;
+  interactive?: boolean;
   children: React.ReactNode;
 }) {
-  return <div className={cn("surface-card", className)}>{children}</div>;
+  return (
+    <div
+      className={cn(
+        "surface-card min-w-0 max-w-full",
+        interactive && "interactive-card",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
 }
 
 export function SectionHeader({
   title,
   subtitle,
+  info,
   action,
 }: {
   title: string;
   subtitle?: string;
+  info?: React.ReactNode;
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
-      <div>
-        <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-tight leading-tight">
-          {title}
-        </h1>
+    <div className="flex flex-wrap items-end justify-between gap-3 mb-5 min-w-0">
+      <div className="min-w-0 flex-1 basis-56">
+        <div className="flex items-center gap-2 min-w-0">
+          <h1 className="text-[26px] sm:text-[32px] font-semibold tracking-tight leading-tight break-words min-w-0">
+            {title}
+          </h1>
+          {info}
+        </div>
         {subtitle ? (
-          <p className="text-sm text-[var(--muted)] mt-1">{subtitle}</p>
+          <p className="text-sm text-[var(--muted)] mt-1 break-words">{subtitle}</p>
         ) : null}
       </div>
-      {action ? <div className="flex items-center gap-2">{action}</div> : null}
+      {action ? (
+        <div className="flex flex-wrap items-center gap-2 shrink-0 max-w-full">
+          {action}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -69,7 +90,7 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer",
+        "pressable inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap",
         styles[variant],
         sizes[size],
         className,
@@ -81,25 +102,32 @@ export function Button({
   );
 }
 
+/**
+ * Note: `text-base sm:text-sm` (16px on mobile, 14px on desktop) prevents iOS Safari
+ * from forcibly zooming in on the viewport when tapping inputs!
+ */
 export function Input({
   label,
+  labelExtra,
   hint,
   className,
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & {
   label?: string;
+  labelExtra?: React.ReactNode;
   hint?: string;
 }) {
   return (
-    <label className="block">
+    <label className="block min-w-0">
       {label ? (
-        <span className="block text-xs font-medium text-[var(--muted)] mb-1.5">
-          {label}
+        <span className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)] mb-1.5">
+          <span>{label}</span>
+          {labelExtra}
         </span>
       ) : null}
       <input
         className={cn(
-          "w-full min-h-11 px-3.5 rounded-xl bg-[var(--surface-subtle)] text-sm text-[var(--foreground)] placeholder:text-[var(--muted)]/70 border border-transparent focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none transition-colors",
+          "w-full min-w-0 min-h-11 px-3.5 rounded-xl bg-[var(--surface-subtle)] text-base sm:text-sm text-[var(--foreground)] placeholder:text-[var(--muted)]/70 border border-transparent focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none transition-colors",
           className,
         )}
         {...props}
@@ -113,22 +141,25 @@ export function Input({
 
 export function Select({
   label,
+  labelExtra,
   className,
   children,
   ...props
 }: React.SelectHTMLAttributes<HTMLSelectElement> & {
   label?: string;
+  labelExtra?: React.ReactNode;
 }) {
   return (
-    <label className="block">
+    <label className="block min-w-0">
       {label ? (
-        <span className="block text-xs font-medium text-[var(--muted)] mb-1.5">
-          {label}
+        <span className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)] mb-1.5">
+          <span>{label}</span>
+          {labelExtra}
         </span>
       ) : null}
       <select
         className={cn(
-          "w-full min-h-11 px-3.5 rounded-xl bg-[var(--surface-subtle)] text-sm text-[var(--foreground)] border border-transparent focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none transition-colors",
+          "w-full min-w-0 min-h-11 px-3.5 rounded-xl bg-[var(--surface-subtle)] text-base sm:text-sm text-[var(--foreground)] border border-transparent focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none transition-colors",
           className,
         )}
         {...props}
@@ -141,21 +172,24 @@ export function Select({
 
 export function Textarea({
   label,
+  labelExtra,
   className,
   ...props
 }: React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
   label?: string;
+  labelExtra?: React.ReactNode;
 }) {
   return (
-    <label className="block">
+    <label className="block min-w-0">
       {label ? (
-        <span className="block text-xs font-medium text-[var(--muted)] mb-1.5">
-          {label}
+        <span className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)] mb-1.5">
+          <span>{label}</span>
+          {labelExtra}
         </span>
       ) : null}
       <textarea
         className={cn(
-          "w-full p-3.5 rounded-xl bg-[var(--surface-subtle)] text-sm text-[var(--foreground)] placeholder:text-[var(--muted)]/70 border border-transparent focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none transition-colors",
+          "w-full min-w-0 p-3.5 rounded-xl bg-[var(--surface-subtle)] text-base sm:text-sm text-[var(--foreground)] placeholder:text-[var(--muted)]/70 border border-transparent focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none transition-colors",
           className,
         )}
         {...props}
@@ -183,7 +217,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium",
+        "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium max-w-full truncate",
         tones[tone],
         className,
       )}

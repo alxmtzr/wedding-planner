@@ -8,20 +8,23 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import {
   createCostItemAction,
   createPaymentAction,
   deleteCostItemAction,
   deleteOfferAction,
   deletePaymentAction,
+  reorderCostItemsAction,
   selectOfferAction,
   toggleCostItemEnabledAction,
   togglePaymentPaidAction,
   updateCostItemAction,
   updateOfferAction,
 } from "@/app/actions";
+import { InfoPopover } from "@/components/info-popover";
 import { Sheet } from "@/components/sheet";
+import { SortableList } from "@/components/sortable-list";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
 import { formatMoney, parseMoney } from "@/domain/money";
 import type { AgeGroup, CostItem, CostItemType, Headcount, OfferStatus } from "@/domain/types";
@@ -110,6 +113,10 @@ export function CostItemFormSheet({
     setGroupPrices(next);
   };
 
+  const categoryInfo = (
+    <InfoPopover title={t.help.itemCategoryTitle} text={t.help.itemCategory} />
+  );
+
   return (
     <Sheet
       open={open}
@@ -139,7 +146,7 @@ export function CostItemFormSheet({
                   key={p.label}
                   type="button"
                   onClick={() => applyPreset(p)}
-                  className="px-2.5 py-1 rounded-full bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] text-xs font-medium transition-colors cursor-pointer"
+                  className="pressable px-2.5 py-1 rounded-full bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] text-xs font-medium cursor-pointer"
                 >
                   + {p.label}
                 </button>
@@ -158,24 +165,27 @@ export function CostItemFormSheet({
           autoFocus
         />
 
-        <label className="flex items-center gap-2.5 rounded-xl bg-[var(--surface-subtle)] px-3.5 py-2.5 text-sm font-medium cursor-pointer">
-          <input
-            type="checkbox"
-            checked={includedFree}
-            onChange={(e) => {
-              const checked = e.target.checked;
-              setIncludedFree(checked);
-              if (checked) {
-                setType("flat");
-                setUnitPrice("0");
-              } else if (unitPrice === "0") {
-                setUnitPrice("");
-              }
-            }}
-            className="h-4 w-4 rounded accent-[var(--ok)]"
-          />
-          <span>{t.costs.includedToggle}</span>
-        </label>
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-subtle)] px-3.5 py-2.5">
+          <label className="flex items-center gap-2.5 text-sm font-medium cursor-pointer min-w-0">
+            <input
+              type="checkbox"
+              checked={includedFree}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setIncludedFree(checked);
+                if (checked) {
+                  setType("flat");
+                  setUnitPrice("0");
+                } else if (unitPrice === "0") {
+                  setUnitPrice("");
+                }
+              }}
+              className="h-4 w-4 shrink-0 rounded accent-[var(--ok)]"
+            />
+            <span className="truncate">{t.costs.includedToggle}</span>
+          </label>
+          <InfoPopover title={t.help.includedToggleTitle} text={t.help.includedToggle} />
+        </div>
 
         {includedFree ? (
           <>
@@ -184,6 +194,7 @@ export function CostItemFormSheet({
             <Select
               name="categoryId"
               label={t.costs.itemCategory}
+              labelExtra={categoryInfo}
               value={selectedCategoryId}
               onChange={(e) => setSelectedCategoryId(e.target.value)}
             >
@@ -195,7 +206,7 @@ export function CostItemFormSheet({
             </Select>
           </>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid sm:grid-cols-2 gap-3">
             <Select
               name="type"
               label={t.costs.itemType}
@@ -212,6 +223,7 @@ export function CostItemFormSheet({
             <Select
               name="categoryId"
               label={t.costs.itemCategory}
+              labelExtra={categoryInfo}
               value={selectedCategoryId}
               onChange={(e) => setSelectedCategoryId(e.target.value)}
             >
@@ -229,33 +241,33 @@ export function CostItemFormSheet({
             type === "per_person" ||
             type === "per_hour" ||
             type === "per_unit") && (
-          <div className="grid grid-cols-2 gap-3">
-            <div className={type === "flat" || type === "per_person" ? "col-span-2" : ""}>
-              <Input
-                name="amount"
-                inputMode="decimal"
-                label={t.costs.unitPrice}
-                value={unitPrice}
-                onChange={(e) => setUnitPrice(e.target.value)}
-                placeholder="85,00"
-                required
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div className={type === "flat" || type === "per_person" ? "col-span-2" : ""}>
+                <Input
+                  name="amount"
+                  inputMode="decimal"
+                  label={t.costs.unitPrice}
+                  value={unitPrice}
+                  onChange={(e) => setUnitPrice(e.target.value)}
+                  placeholder="85,00"
+                  required
+                />
+              </div>
+              {(type === "per_hour" || type === "per_unit") && (
+                <Input
+                  name="quantity"
+                  inputMode="decimal"
+                  label={type === "per_hour" ? t.costs.quantityHours : t.costs.quantityUnits}
+                  defaultValue={existing ? String(existing.quantity) : "1"}
+                  required
+                />
+              )}
             </div>
-            {(type === "per_hour" || type === "per_unit") && (
-              <Input
-                name="quantity"
-                inputMode="decimal"
-                label={type === "per_hour" ? t.costs.quantityHours : t.costs.quantityUnits}
-                defaultValue={existing ? String(existing.quantity) : "1"}
-                required
-              />
-            )}
-          </div>
-        )}
+          )}
 
-        {type === "per_person" && (
+        {!includedFree && type === "per_person" && (
           <div className="rounded-xl bg-[var(--surface-subtle)] p-3.5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
                 <input
                   type="checkbox"
@@ -275,7 +287,7 @@ export function CostItemFormSheet({
               </button>
             </div>
             {useGroupPrices && (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {ageGroups.map((ag) => (
                   <Input
                     key={ag.id}
@@ -294,7 +306,7 @@ export function CostItemFormSheet({
           </div>
         )}
 
-        {type === "percentage" && (
+        {!includedFree && type === "percentage" && (
           <div className="space-y-3">
             <Input
               name="percent"
@@ -304,9 +316,10 @@ export function CostItemFormSheet({
               required
             />
             <div>
-              <p className="text-xs font-medium text-[var(--muted)] mb-1.5">
-                {t.costs.percentBase}
-              </p>
+              <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)] mb-1.5">
+                <span>{t.costs.percentBase}</span>
+                <InfoPopover title={t.help.percentBaseTitle} text={t.help.percentBase} />
+              </div>
               <div className="flex flex-wrap gap-2 max-h-28 overflow-y-auto">
                 {categories.map((c) => (
                   <label
@@ -328,9 +341,9 @@ export function CostItemFormSheet({
           </div>
         )}
 
-        {type === "discount" && (
+        {!includedFree && type === "discount" && (
           <div className="space-y-3">
-            <div className="inline-flex rounded-xl bg-[var(--surface-subtle)] p-0.5 text-xs font-medium">
+            <div className="inline-flex flex-wrap rounded-xl bg-[var(--surface-subtle)] p-0.5 text-xs font-medium">
               <button
                 type="button"
                 onClick={() => setDiscountPercentMode(false)}
@@ -371,15 +384,18 @@ export function CostItemFormSheet({
           </div>
         )}
 
-        <label className="flex items-center gap-2.5 text-sm cursor-pointer">
-          <input
-            type="checkbox"
-            name="isOptional"
-            defaultChecked={existing?.isOptional ?? false}
-            className="h-4 w-4 rounded accent-[var(--accent)]"
-          />
-          <span>{t.costs.optionalItem}</span>
-        </label>
+        <div className="flex items-center justify-between gap-2">
+          <label className="flex items-center gap-2.5 text-sm cursor-pointer min-w-0">
+            <input
+              type="checkbox"
+              name="isOptional"
+              defaultChecked={existing?.isOptional ?? false}
+              className="h-4 w-4 shrink-0 rounded accent-[var(--accent)]"
+            />
+            <span className="truncate">{t.costs.optionalItem}</span>
+          </label>
+          <InfoPopover title={t.help.optionalItemTitle} text={t.help.optionalItem} />
+        </div>
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
@@ -446,7 +462,7 @@ export function EditOfferSheet({
           defaultValue={offer.vendorName}
           required
         />
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid sm:grid-cols-3 gap-3">
           <Select name="status" label={t.costs.status} defaultValue={offer.status}>
             {(Object.keys(t.costs.statuses) as OfferStatus[]).map((st) => (
               <option key={st} value={st}>
@@ -475,33 +491,45 @@ export function EditOfferSheet({
           />
         </div>
 
-        <label className="flex items-center gap-2.5 text-sm cursor-pointer">
-          <input
-            type="checkbox"
-            name="isSelected"
-            defaultChecked={offer.isSelected}
-            className="h-4 w-4 rounded accent-[var(--accent)]"
-          />
-          <span>{t.costs.selectForBudget}</span>
-        </label>
-
-        <div className="rounded-xl bg-[var(--surface-subtle)] p-3.5 space-y-2.5">
-          <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-subtle)] px-3.5 py-2.5">
+          <label className="flex items-center gap-2.5 text-sm cursor-pointer min-w-0">
             <input
               type="checkbox"
-              name="useHeadcountOverride"
-              checked={useOverride}
-              onChange={(e) => setUseOverride(e.target.checked)}
-              className="h-4 w-4 rounded accent-[var(--accent)]"
+              name="isSelected"
+              defaultChecked={offer.isSelected}
+              className="h-4 w-4 shrink-0 rounded accent-[var(--accent)]"
             />
-            <span>{t.costs.headcountOverride}</span>
+            <span className="truncate">{t.costs.selectForBudget}</span>
           </label>
+          <InfoPopover
+            title={t.help.selectForBudgetTitle}
+            text={t.help.selectForBudget}
+          />
+        </div>
+
+        <div className="rounded-xl bg-[var(--surface-subtle)] p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer min-w-0">
+              <input
+                type="checkbox"
+                name="useHeadcountOverride"
+                checked={useOverride}
+                onChange={(e) => setUseOverride(e.target.checked)}
+                className="h-4 w-4 shrink-0 rounded accent-[var(--accent)]"
+              />
+              <span className="break-words">{t.costs.headcountOverride}</span>
+            </label>
+            <InfoPopover
+              title={t.help.headcountOverrideTitle}
+              text={t.help.headcountOverride}
+            />
+          </div>
           {!useOverride ? (
             <p className="text-[11px] text-[var(--muted)]">
               {tr(t.costs.useProjectHeadcount, { count: projectHeadcountTotal })}
             </p>
           ) : (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {ageGroups.map((ag) => (
                 <Input
                   key={ag.id}
@@ -517,7 +545,7 @@ export function EditOfferSheet({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid sm:grid-cols-2 gap-3">
           <Textarea
             name="pros"
             rows={2}
@@ -532,7 +560,7 @@ export function EditOfferSheet({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid sm:grid-cols-2 gap-3">
           <Input
             name="contactName"
             label={t.costs.contactName}
@@ -540,7 +568,7 @@ export function EditOfferSheet({
           />
           <Input name="phone" label={t.costs.phone} defaultValue={offer.contact.phone} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid sm:grid-cols-2 gap-3">
           <Input
             name="email"
             type="email"
@@ -615,8 +643,10 @@ export function OfferItemsAndPaymentsClient({
   locale: Locale;
   t: Dictionary;
 }) {
+  const [orderedItems, setOptimisticItems] = useOptimistic(items);
   const [pending, startTransition] = useTransition();
   const [payOpen, setPayOpen] = useState(false);
+
   const catName = new Map(categories.map((c) => [c.id, c.name]));
   const totalGuests = Object.values(headcount).reduce((a, b) => a + b, 0);
 
@@ -651,11 +681,26 @@ export function OfferItemsAndPaymentsClient({
     }
   };
 
+  const handleReorderItems = (next: CostItem[]) => {
+    startTransition(async () => {
+      setOptimisticItems(next);
+      await reorderCostItemsAction(
+        projectId,
+        offer.id,
+        next.map((x) => x.id),
+      );
+    });
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Budget selection button */}
+    <div className="space-y-6 min-w-0">
+      {/* Budget selection button with explanation */}
       {offer.status !== "rejected" ? (
-        <div className="flex justify-end">
+        <div className="flex items-center justify-end gap-1.5">
+          <InfoPopover
+            title={t.help.selectForBudgetTitle}
+            text={t.help.selectForBudget}
+          />
           <Button
             type="button"
             size="sm"
@@ -679,10 +724,13 @@ export function OfferItemsAndPaymentsClient({
         </div>
       ) : null}
 
-      {/* Cost Items card */}
-      <Card className="p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">{t.costs.itemsTitle}</h2>
+      {/* Cost Items card with Drag & Drop */}
+      <Card className="p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-base font-semibold">{t.costs.itemsTitle}</h2>
+            <InfoPopover title={t.help.itemCategoryTitle} text={t.help.itemCategory} />
+          </div>
           <CostItemFormSheet
             projectId={projectId}
             offerId={offer.id}
@@ -699,35 +747,42 @@ export function OfferItemsAndPaymentsClient({
           />
         </div>
 
-        {items.length === 0 ? (
+        {orderedItems.length === 0 ? (
           <p className="text-sm text-[var(--muted)] py-4 text-center">
             {t.costs.noItemsYet}
           </p>
         ) : (
-          <div className="divide-y divide-[var(--separator)]">
-            {items.map((item) => {
+          <SortableList
+            items={orderedItems}
+            onReorder={handleReorderItems}
+            handleLabel={t.help.dragReorderHint}
+            renderItem={(item, handle) => {
               const res = itemAmounts[item.id] ?? { amountCents: 0, counted: true };
               return (
                 <div
-                  key={item.id}
-                  className={`py-3 flex items-center justify-between gap-3 ${
+                  className={`py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0 ${
                     !res.counted ? "opacity-50" : ""
                   }`}
                 >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium">{item.label}</span>
-                      <Badge>{catName.get(item.categoryId) ?? ""}</Badge>
-                      {item.isOptional ? (
-                        <Badge tone="accent">{t.common.optional}</Badge>
-                      ) : null}
+                  <div className="flex items-start gap-2 min-w-0 flex-1 basis-52">
+                    {handle}
+                    <div className="min-w-0 space-y-0.5 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-medium break-words">
+                          {item.label}
+                        </span>
+                        <Badge>{catName.get(item.categoryId) ?? ""}</Badge>
+                        {item.isOptional ? (
+                          <Badge tone="accent">{t.common.optional}</Badge>
+                        ) : null}
+                      </div>
+                      <p className="text-xs text-[var(--muted)] tabular break-words">
+                        {describeFormula(item)}
+                      </p>
                     </div>
-                    <p className="text-xs text-[var(--muted)] tabular">
-                      {describeFormula(item)}
-                    </p>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0 ml-auto">
                     {item.isOptional ? (
                       <input
                         type="checkbox"
@@ -748,12 +803,12 @@ export function OfferItemsAndPaymentsClient({
                     ) : null}
 
                     {item.type !== "discount" && res.amountCents === 0 ? (
-                      <span className="min-w-24 text-right">
+                      <span className="text-right">
                         <Badge tone="ok">{t.costs.includedNoExtra}</Badge>
                       </span>
                     ) : (
                       <span
-                        className={`text-sm font-semibold tabular min-w-24 text-right ${
+                        className={`text-sm font-semibold tabular text-right ${
                           res.amountCents < 0 ? "text-[var(--ok)]" : ""
                         }`}
                       >
@@ -773,7 +828,7 @@ export function OfferItemsAndPaymentsClient({
                         <button
                           type="button"
                           aria-label={t.common.edit}
-                          className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+                          className="pressable p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
@@ -787,15 +842,15 @@ export function OfferItemsAndPaymentsClient({
                       onClick={() =>
                         startTransition(() => deleteCostItemAction(projectId, item.id))
                       }
-                      className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+                      className="pressable p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-subtle)] cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
               );
-            })}
-          </div>
+            }}
+          />
         )}
       </Card>
 
@@ -804,9 +859,9 @@ export function OfferItemsAndPaymentsClient({
         offer.contact.phone ||
         offer.contact.email ||
         offer.contact.website) && (
-        <Card className="p-5 space-y-2">
+        <Card className="p-4 sm:p-5 space-y-2">
           <h2 className="text-base font-semibold">{t.costs.contactSection}</h2>
-          <div className="flex flex-wrap gap-4 text-sm">
+          <div className="flex flex-wrap gap-4 text-sm min-w-0">
             {offer.contact.name ? <span>{offer.contact.name}</span> : null}
             {offer.contact.phone ? (
               <a
@@ -820,9 +875,9 @@ export function OfferItemsAndPaymentsClient({
             {offer.contact.email ? (
               <a
                 href={`mailto:${offer.contact.email}`}
-                className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline"
+                className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline break-all"
               >
-                <Mail className="h-3.5 w-3.5" />
+                <Mail className="h-3.5 w-3.5 shrink-0" />
                 {offer.contact.email}
               </a>
             ) : null}
@@ -831,9 +886,12 @@ export function OfferItemsAndPaymentsClient({
       )}
 
       {/* Payments card (unlocked when booked) */}
-      <Card className="p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">{t.costs.paymentsTitle}</h2>
+      <Card className="p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-base font-semibold">{t.costs.paymentsTitle}</h2>
+            <InfoPopover title={t.help.paymentsTitle} text={t.help.payments} />
+          </div>
           {offer.status === "booked" ? (
             <Sheet
               open={payOpen}
@@ -854,7 +912,7 @@ export function OfferItemsAndPaymentsClient({
                 className="space-y-4"
               >
                 <Input name="label" label={t.costs.paymentLabel} required autoFocus />
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid sm:grid-cols-2 gap-3">
                   <Input
                     name="amount"
                     inputMode="decimal"
@@ -893,16 +951,19 @@ export function OfferItemsAndPaymentsClient({
         ) : (
           <div className="divide-y divide-[var(--separator)]">
             {payments.map((p) => (
-              <div key={p.id} className="py-2.5 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium">{p.label}</p>
+              <div
+                key={p.id}
+                className="py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+              >
+                <div className="min-w-0 flex-1 basis-44">
+                  <p className="text-sm font-medium break-words">{p.label}</p>
                   <p className="text-xs text-[var(--muted)]">
                     {p.paidAt
                       ? tr(t.costs.paidOn, { date: p.paidAt })
                       : p.dueDate ?? "—"}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0 ml-auto">
                   <span className="text-sm font-semibold tabular">
                     {formatMoney(p.amountCents, locale)}
                   </span>
@@ -923,7 +984,7 @@ export function OfferItemsAndPaymentsClient({
                     type="button"
                     disabled={pending}
                     onClick={() => startTransition(() => deletePaymentAction(projectId, p.id))}
-                    className="p-1.5 text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
+                    className="pressable p-1.5 text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import crypto from "node:crypto";
 import { recordAudit, type Actor } from "../audit";
 import type { Db } from "../db/client";
@@ -157,4 +157,23 @@ export function applyTaskTemplate(db: Db, actor: Actor, projectId: string, local
   });
 
   return added;
+}
+
+/** Updates sort_order of tasks according to the supplied ordered ID list. */
+export function reorderTasks(
+  db: Db,
+  actor: Actor,
+  projectId: string,
+  orderedTaskIds: readonly string[],
+): void {
+  if (orderedTaskIds.length === 0) return;
+  const now = new Date().toISOString();
+  db.transaction((tx) => {
+    orderedTaskIds.forEach((id, idx) => {
+      tx.update(tasks)
+        .set({ sortOrder: idx, updatedAt: now, updatedBy: actor.id })
+        .where(and(eq(tasks.projectId, projectId), eq(tasks.id, id)))
+        .run();
+    });
+  });
 }

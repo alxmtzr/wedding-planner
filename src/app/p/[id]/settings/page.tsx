@@ -10,6 +10,7 @@ import {
   updateProjectAction,
 } from "@/app/actions";
 import { CategoryIcon } from "@/components/category-icon";
+import { InfoPopover } from "@/components/info-popover";
 import { Button, Card, Input, SectionHeader, Select } from "@/components/ui";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
@@ -41,11 +42,11 @@ export default async function ProjectSettingsPage({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       <SectionHeader title={t.settings.projectTitle} />
 
       {/* General details & overall budget */}
-      <Card className="p-5 space-y-4">
+      <Card className="p-4 sm:p-5 space-y-4">
         <h2 className="text-base font-semibold">{t.settings.generalSection}</h2>
         <form action={updateProjectAction.bind(null, id)} className="space-y-4">
           <Input name="name" label={t.projects.projectName} defaultValue={project.name} required />
@@ -89,13 +90,19 @@ export default async function ProjectSettingsPage({
       </Card>
 
       {/* Headcount calculation mode */}
-      <Card className="p-5 space-y-4">
+      <Card className="p-4 sm:p-5 space-y-4">
         <div>
-          <h2 className="text-base font-semibold">{t.settings.headcountSection}</h2>
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-base font-semibold">{t.settings.headcountSection}</h2>
+            <InfoPopover
+              title={t.help.headcountBasisTitle}
+              text={t.help.headcountBasis}
+            />
+          </div>
           <p className="text-xs text-[var(--muted)] mt-1">{t.settings.headcountHelp}</p>
         </div>
         <form action={updateProjectAction.bind(null, id)} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-60">
+          <div className="w-full sm:w-64 min-w-0">
             <Select name="headcountMode" defaultValue={project.headcountMode}>
               <option value="planned">{t.dashboard.modePlanned}</option>
               <option value="guest_list">{t.dashboard.modeGuestList}</option>
@@ -108,25 +115,29 @@ export default async function ProjectSettingsPage({
       </Card>
 
       {/* Age groups (default: Baby, Kind, Erwachsener, extendable) */}
-      <Card className="p-5 space-y-4">
+      <Card className="p-4 sm:p-5 space-y-4">
         <h2 className="text-base font-semibold">{t.settings.ageGroupsSection}</h2>
         <div className="divide-y divide-[var(--separator)]">
           {ageGroups.map((ag) => {
             const canDelete = ageGroups.length > 1 && (guestCountByGroup.get(ag.id) ?? 0) === 0;
             return (
-              <div key={ag.id} className="py-3 flex flex-wrap items-center gap-2">
+              <div key={ag.id} className="py-3 flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
                 <form
                   action={updateAgeGroupAction.bind(null, id, ag.id)}
-                  className="flex flex-1 flex-wrap items-center gap-2"
+                  className="flex flex-1 min-w-0 flex-wrap sm:flex-nowrap items-center gap-2"
                 >
-                  <Input name="name" defaultValue={ag.name} className="max-w-48" required />
-                  <Input
-                    name="plannedCount"
-                    type="number"
-                    min={0}
-                    defaultValue={ag.plannedCount}
-                    className="w-28 tabular"
-                  />
+                  <div className="flex-1 min-w-0 basis-32">
+                    <Input name="name" defaultValue={ag.name} required />
+                  </div>
+                  <div className="w-24 shrink-0">
+                    <Input
+                      name="plannedCount"
+                      type="number"
+                      min={0}
+                      defaultValue={ag.plannedCount}
+                      className="tabular"
+                    />
+                  </div>
                   <Button type="submit" variant="secondary" size="sm">
                     {t.common.save}
                   </Button>
@@ -147,15 +158,18 @@ export default async function ProjectSettingsPage({
           action={createAgeGroupAction.bind(null, id)}
           className="pt-3 hairline-t flex flex-wrap items-end gap-2"
         >
-          <Input name="name" label={t.settings.addAgeGroup} placeholder="z. B. Kleinkind" required />
-          <Input
-            name="plannedCount"
-            type="number"
-            min={0}
-            label={t.settings.plannedCount}
-            defaultValue={0}
-            className="w-28"
-          />
+          <div className="flex-1 min-w-0 basis-40">
+            <Input name="name" label={t.settings.addAgeGroup} placeholder="z. B. Kleinkind" required />
+          </div>
+          <div className="w-28 shrink-0">
+            <Input
+              name="plannedCount"
+              type="number"
+              min={0}
+              label={t.settings.plannedCount}
+              defaultValue={0}
+            />
+          </div>
           <Button type="submit" size="sm">
             <Plus className="h-4 w-4" />
             <span>{t.common.add}</span>
@@ -164,26 +178,36 @@ export default async function ProjectSettingsPage({
       </Card>
 
       {/* Categories & per-category budgets */}
-      <Card className="p-5 space-y-4">
-        <h2 className="text-base font-semibold">{t.settings.categoriesSection}</h2>
+      <Card className="p-4 sm:p-5 space-y-4">
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-base font-semibold">{t.settings.categoriesSection}</h2>
+          <InfoPopover
+            title={t.help.costsArchitectureTitle}
+            text={t.help.costsArchitecture}
+          />
+        </div>
         <div className="divide-y divide-[var(--separator)]">
           {categories.map((cat) => (
-            <div key={cat.id} className="py-2.5 flex flex-wrap items-center gap-2">
-              <span className="h-8 w-8 rounded-lg bg-[var(--surface-subtle)] inline-flex items-center justify-center text-[var(--muted)]">
+            <div key={cat.id} className="py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
+              <span className="h-8 w-8 shrink-0 rounded-lg bg-[var(--surface-subtle)] inline-flex items-center justify-center text-[var(--muted)]">
                 <CategoryIcon icon={cat.icon} />
               </span>
               <form
                 action={updateCategoryAction.bind(null, id, cat.id)}
-                className="flex flex-1 flex-wrap items-center gap-2"
+                className="flex flex-1 min-w-0 flex-wrap sm:flex-nowrap items-center gap-2"
               >
-                <Input name="name" defaultValue={cat.name} className="flex-1 min-w-40" required />
-                <Input
-                  name="budget"
-                  inputMode="decimal"
-                  placeholder={t.costs.categoryBudget}
-                  defaultValue={cat.budgetCents !== null ? String(cat.budgetCents / 100) : ""}
-                  className="w-36 tabular"
-                />
+                <div className="flex-1 min-w-0 basis-36">
+                  <Input name="name" defaultValue={cat.name} required />
+                </div>
+                <div className="w-32 shrink-0">
+                  <Input
+                    name="budget"
+                    inputMode="decimal"
+                    placeholder={t.costs.categoryBudget}
+                    defaultValue={cat.budgetCents !== null ? String(cat.budgetCents / 100) : ""}
+                    className="tabular"
+                  />
+                </div>
                 <Button type="submit" variant="secondary" size="sm">
                   {t.common.save}
                 </Button>
@@ -201,13 +225,16 @@ export default async function ProjectSettingsPage({
           action={createCategoryAction.bind(null, id)}
           className="pt-3 hairline-t flex flex-wrap items-end gap-2"
         >
-          <Input name="name" label={t.costs.categoryName} required />
-          <Input
-            name="budget"
-            inputMode="decimal"
-            label={t.costs.categoryBudget}
-            className="w-40"
-          />
+          <div className="flex-1 min-w-0 basis-40">
+            <Input name="name" label={t.costs.categoryName} required />
+          </div>
+          <div className="w-36 shrink-0">
+            <Input
+              name="budget"
+              inputMode="decimal"
+              label={t.costs.categoryBudget}
+            />
+          </div>
           <Button type="submit" size="sm">
             <Plus className="h-4 w-4" />
             <span>{t.common.add}</span>
@@ -216,7 +243,7 @@ export default async function ProjectSettingsPage({
       </Card>
 
       {/* Danger zone */}
-      <Card className="p-5 flex flex-wrap items-center justify-between gap-3">
+      <Card className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <span className="text-sm font-medium">{t.settings.dangerZone}</span>
         <DeleteProjectButton projectId={id} t={t} />
       </Card>

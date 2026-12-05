@@ -308,6 +308,55 @@ export const de = {
     exportJson: "Alle Daten als JSON herunterladen",
     cliResetHint: "Passwort vergessen? Auf dem Home-Server zurücksetzen mit:",
   },
+  help: {
+    compareCheckboxLabel: "Vergleich",
+    dragReorderHint: "Am Griff ziehen, um die Reihenfolge anzupassen",
+    budgetOverviewTitle: "Geplant, Gebucht & Bezahlt",
+    budgetOverview:
+      "Geplant summiert alle favorisierten („Im Budget aktiv“) sowie gebuchten Angebote. Gebucht zählt nur verbindlich gebuchte Anbieter. Bezahlt & Offen zeigen euren aktuellen Zahlungsstand.",
+    headcountBasisTitle: "Rechenbasis für Pro-Person-Preise",
+    headcountBasis:
+      "Legt fest, mit wie vielen Personen Menüs oder Getränkepauschalen multipliziert werden: Entweder mit festen Schätzwerten (Planungszahl) oder live mit eurer Gästeliste (Zugesagt + Offen, ohne Absagen). Umschaltbar unter Projekt.",
+    costsArchitectureTitle: "Wie Kategorien & Angebote funktionieren",
+    costsArchitecture:
+      "Ihr könnt pro Kategorie (z. B. Location oder Fotograf) beliebig viele Angebote sammeln und vergleichen. Ins Gesamtbudget fließt immer nur das eine favorisierte bzw. gebuchte Angebot je Kategorie ein.",
+    selectForBudgetTitle: "Was macht „Für Budget auswählen“?",
+    selectForBudget:
+      "Markiert dieses Angebot als euren aktuellen Favoriten in dieser Kategorie. Nur ausgewählte (oder fest gebuchte) Angebote zählen in euer geplantes Gesamtbudget — so könnt ihr z. B. 4 Locations anlegen und vergleichen, ohne dass alle 4 gleichzeitig ins Budget addiert werden.",
+    compareCheckboxTitle: "Angebote vergleichen",
+    compareCheckbox:
+      "Wähle 2 oder mehr Angebote aus (oder klicke direkt oben auf „Angebote vergleichen“), um alle Kostenarten, Inklusivleistungen sowie Vor- und Nachteile nebeneinander zu sehen.",
+    itemCategoryTitle: "Warum hat jede Position eine eigene Kosten-Kategorie?",
+    itemCategory:
+      "Oft enthält ein Location-Angebot gleichzeitig das Catering oder die Musikanlage. Durch die Zuordnung zur passenden Kostenart stehen im Vergleich gleiche Leistungen in einer Zeile — und das Catering-Budget stimmt auch bei Pauschal-Locations.",
+    includedToggleTitle: "Inklusive (0 €)",
+    includedToggle:
+      "Nutze dies für Leistungen, die ohne Aufpreis enthalten sind (z. B. Musikanlage, Fotoecke oder Reinigung). Sie erscheinen im Vergleich als grünes „Inklusive“-Badge statt als fehlend.",
+    optionalItemTitle: "Optionale Position",
+    optionalItem:
+      "Optionale Extras (z. B. Mitternachtssnack oder Fotobox) bekommen direkt in der Liste einen Schalter. So könnt ihr live testen, wie sich der Gesamtpreis mit oder ohne Extra verändert.",
+    percentBaseTitle: "Berechnungsbasis für Prozente",
+    percentBase:
+      "Wenn z. B. 10 % Servicepauschale nur auf Speisen & Getränke (nicht aber auf die Saalmiete) anfallen, wähle hier nur diese Kategorien aus. Leer = auf alle Basispositionen.",
+    headcountOverrideTitle: "Eigene Gästezahl für dieses Angebot",
+    headcountOverride:
+      "Praktisch, wenn eine Location eine Mindestabnahme verlangt (z. B. mindestens 80 Erwachsene), unabhängig von eurer aktuellen Gästeliste.",
+    fairCompareTitle: "Fehlende Leistungen extern ausgleichen",
+    fairCompare:
+      "Beispiel: Location A kostet 11.000 € inkl. Catering, Location B nur 3.500 € Saalmiete ohne Essen. Mit diesem Schalter wird bei Location B automatisch euer externes Catering-Angebot (oder ein Schätzwert) addiert, damit beide Summen fair vergleichbar sind.",
+    paymentsTitle: "Zahlungsplan",
+    payments:
+      "Sobald ein Angebot den Status „Gebucht“ hat, könnt ihr hier Anzahlung und Restzahlung mit Fälligkeitsdatum eintragen und als bezahlt abhaken.",
+    guestGroupVsHouseholdTitle: "Unterschied: Gruppe vs. Haushalt",
+    guestGroup:
+      "Gruppe dient eurer Übersicht und Sitzplanung (z. B. „Kommilitonen Alex“, „Familie Chiara“). Haushalt fasst Personen unter einer gemeinsamen Einladungsadresse zusammen, damit ihr z. B. eine ganze Familie mit einem Klick zusagen lassen könnt.",
+    bulkGroupTitle: "Mehrere Gäste gruppieren",
+    bulkGroup:
+      "Aktiviere „Gruppieren“, hake beliebig viele Gäste an, tippe oben einen neuen oder bestehenden Gruppennamen ein und klicke auf „Zuweisen“.",
+    relativeTaskDueTitle: "Tage relativ zur Hochzeit",
+    relativeTaskDue:
+      "Negative Zahlen bedeuten Tage vor der Hochzeit (z. B. -180 = ca. 6 Monate vorher, 14 = 2 Wochen danach). Ändert sich euer Hochzeitsdatum, verschieben sich diese Fristen automatisch mit.",
+  },
 };
 
 export type Dictionary = typeof de;

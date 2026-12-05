@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { InfoPopover } from "@/components/info-popover";
 import { Badge, Card, SectionHeader } from "@/components/ui";
 import { summarizeGuests } from "@/domain/guests";
 import { tr } from "@/i18n";
@@ -59,7 +60,16 @@ export default async function GuestsPage({
 
   return (
     <div className="space-y-5">
-      <SectionHeader title={t.guests.title} subtitle={t.guests.subtitle} />
+      <SectionHeader
+        title={t.guests.title}
+        subtitle={t.guests.subtitle}
+        info={
+          <InfoPopover
+            title={t.help.guestGroupVsHouseholdTitle}
+            text={t.help.guestGroup}
+          />
+        }
+      />
 
       <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">

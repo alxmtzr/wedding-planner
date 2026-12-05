@@ -41,6 +41,7 @@ import {
   listCostItemsForOffers,
   listOffersForCategory,
   listPaymentsForOffers,
+  reorderCostItems,
   selectOfferInCategory,
   togglePaymentPaid,
   updateCostItem,
@@ -57,13 +58,21 @@ import {
   listAgeGroups,
   listCategories,
   listProjects,
+  reorderCategories,
   setProjectArchived,
   updateAgeGroup,
   updateCategory,
   updateProject,
 } from "./services/projects";
 import { exportAllDataJson, getProjectSnapshot } from "./services/summary";
-import { applyTaskTemplate, createTask, deleteTask, listTasks, updateTask } from "./services/tasks";
+import {
+  applyTaskTemplate,
+  createTask,
+  deleteTask,
+  listTasks,
+  reorderTasks,
+  updateTask,
+} from "./services/tasks";
 
 describe("server services & database integration", () => {
   it("handles first-start setup, authentication, rolling sessions and password reset", async () => {
@@ -331,6 +340,28 @@ describe("server services & database integration", () => {
       });
       updateTask(db, sam, customTaskId, { done: true });
       deleteTask(db, sam, customTaskId);
+
+      // Drag-and-drop reorder persistence for tasks, cost items and categories.
+      const beforeTasks = listTasks(db, pid);
+      const swappedTaskIds = [beforeTasks[1].id, beforeTasks[0].id, ...beforeTasks.slice(2).map((t) => t.id)];
+      reorderTasks(db, sam, pid, swappedTaskIds);
+      expect(listTasks(db, pid).slice(0, 2).map((t) => t.id)).toEqual([
+        beforeTasks[1].id,
+        beforeTasks[0].id,
+      ]);
+
+      const castleItems = listCostItemsForOffers(db, [castleId]);
+      const reversedItemIds = [...castleItems].reverse().map((i) => i.id);
+      reorderCostItems(db, sam, castleId, reversedItemIds);
+      expect(listCostItemsForOffers(db, [castleId]).map((i) => i.id)).toEqual(reversedItemIds);
+
+      const currentCats = listCategories(db, pid);
+      const swappedCatIds = [currentCats[1].id, currentCats[0].id, ...currentCats.slice(2).map((c) => c.id)];
+      reorderCategories(db, sam, pid, swappedCatIds);
+      expect(listCategories(db, pid).slice(0, 2).map((c) => c.id)).toEqual([
+        currentCats[1].id,
+        currentCats[0].id,
+      ]);
 
       // Duplicate project: copies structure & offers when requested, never guests or payments.
       const copyId = duplicateProject(db, sam, pid, {
