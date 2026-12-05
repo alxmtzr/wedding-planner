@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween, isIsoDate, monthsBefore, todayIso } from "./dates";
 import { resolveTaskDueDate, taskBucket, upcomingPayments, upcomingTasks, type TaskLike } from "./schedule";
-import { filterGuests, summarizeGuests, type GuestLike } from "./guests";
+import { filterGuests, groupGuests, summarizeGuests, UNGROUPED_FILTER, type GuestLike } from "./guests";
 
 describe("dates", () => {
   it("validates ISO dates", () => {
@@ -128,16 +128,33 @@ describe("guests", () => {
 
   it("filters guests by search text and attributes", () => {
     const list = [
-      { ...guest({ rsvp: "yes" }), firstName: "Anna", lastName: "Müller", householdName: "Familie Müller" },
-      { ...guest({ rsvp: "no", side: "groom" }), firstName: "Ben", lastName: "Schmidt", notes: "Kommt später" },
+      { ...guest({ rsvp: "yes" }), firstName: "Anna", lastName: "Müller", groupName: "Familie Braut", householdName: "Familie Müller" },
+      { ...guest({ rsvp: "no", side: "groom" }), firstName: "Ben", lastName: "Schmidt", groupName: "Kommilitonen", notes: "Kommt später" },
       { ...guest({ ageGroupId: "child", meal: "vegan" }), firstName: "Clara", lastName: "Müller" },
     ];
     expect(filterGuests(list, { search: "müller" }).map((g) => g.firstName)).toEqual(["Anna", "Clara"]);
+    expect(filterGuests(list, { search: "kommilitonen" }).map((g) => g.firstName)).toEqual(["Ben"]);
     expect(filterGuests(list, { search: "später" }).map((g) => g.firstName)).toEqual(["Ben"]);
     expect(filterGuests(list, { rsvp: "yes" }).map((g) => g.firstName)).toEqual(["Anna"]);
     expect(filterGuests(list, { ageGroupId: "child" }).map((g) => g.firstName)).toEqual(["Clara"]);
     expect(filterGuests(list, { meal: "vegan" }).map((g) => g.firstName)).toEqual(["Clara"]);
     expect(filterGuests(list, { side: "groom" }).map((g) => g.firstName)).toEqual(["Ben"]);
+    expect(filterGuests(list, { groupName: "Familie Braut" }).map((g) => g.firstName)).toEqual(["Anna"]);
+    expect(filterGuests(list, { groupName: UNGROUPED_FILTER }).map((g) => g.firstName)).toEqual(["Clara"]);
     expect(filterGuests(list, {})).toHaveLength(3);
+  });
+
+  it("groups guests alphabetically with ungrouped guests at the end", () => {
+    const buckets = groupGuests([
+      { firstName: "Clara", rsvp: "pending" as const },
+      { firstName: "Ben", groupName: "Kommilitonen", rsvp: "no" as const },
+      { firstName: "Anna", groupName: "Familie", rsvp: "yes" as const },
+      { firstName: "David", groupName: "Familie", rsvp: "pending" as const },
+    ]);
+    expect(buckets.map((b) => [b.groupName, b.expected, b.guests.length])).toEqual([
+      ["Familie", 2, 2],
+      ["Kommilitonen", 0, 1],
+      ["", 1, 1],
+    ]);
   });
 });

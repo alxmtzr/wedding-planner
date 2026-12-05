@@ -56,17 +56,26 @@ export function summarizeGuests(guests: readonly GuestLike[]): GuestSummary {
   return s;
 }
 
+export const UNGROUPED_FILTER = "__ungrouped__";
+
 export interface GuestFilter {
   search?: string;
   rsvp?: Rsvp | null;
   ageGroupId?: Id | null;
   meal?: Meal | null;
   side?: Side | null;
+  groupName?: string | null;
 }
 
-/** Filters guests by free-text search (name, household, notes) and attributes. */
+/** Filters guests by free-text search (name, group, household, notes) and attributes. */
 export function filterGuests<
-  T extends GuestLike & { firstName: string; lastName: string; householdName?: string | null; notes?: string },
+  T extends GuestLike & {
+    firstName: string;
+    lastName: string;
+    groupName?: string;
+    householdName?: string | null;
+    notes?: string;
+  },
 >(guests: readonly T[], filter: GuestFilter): T[] {
   const q = filter.search?.trim().toLowerCase() ?? "";
   return guests.filter((g) => {
@@ -74,10 +83,60 @@ export function filterGuests<
     if (filter.ageGroupId && g.ageGroupId !== filter.ageGroupId) return false;
     if (filter.meal && g.meal !== filter.meal) return false;
     if (filter.side && g.side !== filter.side) return false;
+    if (filter.groupName) {
+      const current = (g.groupName ?? "").trim();
+      if (filter.groupName === UNGROUPED_FILTER) {
+        if (current !== "") return false;
+      } else if (current !== filter.groupName) {
+        return false;
+      }
+    }
     if (!q) return true;
-    return [g.firstName, g.lastName, g.householdName ?? "", g.notes ?? ""]
+    return [g.firstName, g.lastName, g.groupName ?? "", g.householdName ?? "", g.notes ?? ""]
       .join(" ")
       .toLowerCase()
       .includes(q);
+  });
+}
+
+export interface GuestGroupBucket<T> {
+  /** Trimmed group name, or "" for ungrouped guests. */
+  groupName: string;
+  guests: T[];
+  expected: number;
+  rsvp: Record<Rsvp, number>;
+}
+
+/**
+ * Partitions guests into custom groups (sorted alphabetically), placing ungrouped
+ * guests in a trailing bucket (`groupName: ""`).
+ */
+export function groupGuests<T extends { groupName?: string; rsvp: Rsvp }>(
+  guests: readonly T[],
+): GuestGroupBucket<T>[] {
+  const map = new Map<string, T[]>();
+  for (const g of guests) {
+    const key = (g.groupName ?? "").trim();
+    const list = map.get(key);
+    if (list) list.push(g);
+    else map.set(key, [g]);
+  }
+
+  const keys = [...map.keys()].sort((a, b) => {
+    if (a === "") return 1;
+    if (b === "") return -1;
+    return a.localeCompare(b, "de");
+  });
+
+  return keys.map((groupName) => {
+    const bucketGuests = map.get(groupName)!;
+    const rsvp: Record<Rsvp, number> = { yes: 0, no: 0, pending: 0 };
+    for (const g of bucketGuests) rsvp[g.rsvp] += 1;
+    return {
+      groupName,
+      guests: bucketGuests,
+      expected: rsvp.yes + rsvp.pending,
+      rsvp,
+    };
   });
 }

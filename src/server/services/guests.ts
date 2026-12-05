@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import crypto from "node:crypto";
 import { guestsToCsv, parseGuestCsv, type CsvGuest } from "@/domain/csv";
 import type { Circle, Meal, Rsvp, Side } from "@/domain/types";
@@ -116,6 +116,7 @@ export interface GuestInput {
   projectId: string;
   firstName: string;
   lastName?: string;
+  groupName?: string;
   ageGroupId: string;
   householdName?: string;
   householdAddress?: string;
@@ -152,6 +153,7 @@ export function createGuest(db: Db, actor: Actor, input: GuestInput): string {
         householdId,
         firstName,
         lastName,
+        groupName: input.groupName?.trim() ?? "",
         ageGroupId: input.ageGroupId,
         rsvp: input.rsvp ?? "pending",
         meal: input.meal ?? "unknown",
@@ -200,6 +202,7 @@ export function updateGuest(
       values.firstName = trimmed;
     }
     if (patch.lastName !== undefined) values.lastName = patch.lastName.trim();
+    if (patch.groupName !== undefined) values.groupName = patch.groupName.trim();
     if (patch.ageGroupId !== undefined) values.ageGroupId = patch.ageGroupId;
     if (patch.householdName !== undefined) {
       values.householdId = ensureHousehold(
@@ -256,6 +259,7 @@ export function exportProjectGuestsCsv(db: Db, projectId: string): string {
   const rows: CsvGuest[] = listGuests(db, projectId).map((g) => ({
     firstName: g.firstName,
     lastName: g.lastName,
+    groupName: g.groupName,
     household: g.householdId ? (hhMap.get(g.householdId) ?? "") : "",
     ageGroupId: g.ageGroupId,
     rsvp: g.rsvp,
@@ -294,6 +298,7 @@ export function importProjectGuestsCsv(
           householdId,
           firstName: g.firstName,
           lastName: g.lastName,
+          groupName: g.groupName?.trim() ?? "",
           ageGroupId: g.ageGroupId,
           rsvp: g.rsvp,
           meal: g.meal,
@@ -321,4 +326,60 @@ export function importProjectGuestsCsv(
   });
 
   return { imported: parsed.guests.length, errors: parsed.errors };
+}
+
+/** Assigns multiple selected guests in a project to a custom group (or clears it when empty). */
+export function assignGuestsGroup(
+  db: Db,
+  actor: Actor,
+  projectId: string,
+  guestIds: readonly string[],
+  groupName: string,
+): void {
+  if (guestIds.length === 0) return;
+  const trimmed = groupName.trim();
+  const now = new Date().toISOString();
+  db.transaction((tx) => {
+    tx.update(guests)
+      .set({ groupName: trimmed, updatedAt: now, updatedBy: actor.id })
+      .where(and(eq(guests.projectId, projectId), inArray(guests.id, [...guestIds])))
+      .run();
+    recordAudit(tx, {
+      projectId,
+      userId: actor.id,
+      entity: "guest",
+      entityId: projectId,
+      action: "update",
+      summary: `${guestIds.length} guests → ${trimmed || "ungrouped"}`,
+    });
+  });
+}
+
+/** Renames (or clears) an existing guest group across all matching guests in a project. */
+export function renameGuestGroup(
+  db: Db,
+  actor: Actor,
+  projectId: string,
+  oldGroupName: string,
+  newGroupName: string,
+): void {
+  const from = oldGroupName.trim();
+  if (!from) return;
+  const to = newGroupName.trim();
+  if (from === to) return;
+  const now = new Date().toISOString();
+  db.transaction((tx) => {
+    tx.update(guests)
+      .set({ groupName: to, updatedAt: now, updatedBy: actor.id })
+      .where(and(eq(guests.projectId, projectId), eq(guests.groupName, from)))
+      .run();
+    recordAudit(tx, {
+      projectId,
+      userId: actor.id,
+      entity: "guest",
+      entityId: projectId,
+      action: "update",
+      summary: `Group "${from}" → "${to || "ungrouped"}"`,
+    });
+  });
 }

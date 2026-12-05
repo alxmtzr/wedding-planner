@@ -4,6 +4,7 @@ import type { AgeGroup, Circle, Meal, Rsvp, Side } from "./types";
 export interface CsvGuest {
   firstName: string;
   lastName: string;
+  groupName?: string;
   household: string;
   ageGroupId: string;
   rsvp: Rsvp;
@@ -33,6 +34,7 @@ export const CSV_COLUMNS = [
   "email",
   "invitation_sent",
   "notes",
+  "group",
 ] as const;
 
 // Accepted spellings (codes plus German/English labels) for enum columns.
@@ -76,7 +78,7 @@ export function guestsToCsv(guests: readonly CsvGuest[], ageGroups: readonly Age
     const cells = [
       g.firstName, g.lastName, g.household, names.get(g.ageGroupId) ?? "", g.rsvp, g.meal,
       g.glutenFree ? "yes" : "no", g.allergies, g.side, g.circle, g.phone, g.email,
-      g.invitationSent ? "yes" : "no", g.notes,
+      g.invitationSent ? "yes" : "no", g.notes, g.groupName ?? "",
     ];
     lines.push(cells.map((c) => escapeCell(c, d)).join(d));
   }
@@ -188,6 +190,7 @@ export function parseGuestCsv(text: string, ageGroups: readonly AgeGroup[]): Csv
       email: get("email"),
       invitationSent: TRUE_VALUES.has(get("invitation_sent").toLowerCase()),
       notes: get("notes"),
+      groupName: get("group"),
     });
   });
   return result;

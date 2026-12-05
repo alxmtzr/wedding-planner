@@ -1,8 +1,11 @@
 "use client";
 
 import {
+  CheckSquare,
   Download,
   Edit3,
+  FolderKanban,
+  List,
   Plus,
   Search,
   Trash2,
@@ -10,23 +13,26 @@ import {
 } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import {
+  assignGuestsGroupAction,
   createGuestAction,
   deleteGuestAction,
   householdRsvpAction,
   importGuestsCsvAction,
   quickGuestRsvpAction,
+  renameGuestGroupAction,
   updateGuestAction,
 } from "@/app/actions";
 import { Sheet } from "@/components/sheet";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
-import { filterGuests } from "@/domain/guests";
+import { filterGuests, groupGuests, UNGROUPED_FILTER } from "@/domain/guests";
 import type { AgeGroup, Circle, Meal, Rsvp, Side } from "@/domain/types";
-import type { Dictionary } from "@/i18n";
+import { tr, type Dictionary } from "@/i18n";
 
 export interface GuestView {
   id: string;
   firstName: string;
   lastName: string;
+  groupName: string;
   ageGroupId: string;
   householdId: string | null;
   householdName: string | null;
@@ -53,6 +59,8 @@ function GuestFormSheet({
   projectId,
   ageGroups,
   households,
+  groupSuggestions,
+  defaultGroupName,
   existing,
   t,
   trigger,
@@ -60,6 +68,8 @@ function GuestFormSheet({
   projectId: string;
   ageGroups: AgeGroup[];
   households: HouseholdView[];
+  groupSuggestions: string[];
+  defaultGroupName?: string;
   existing?: GuestView;
   t: Dictionary;
   trigger: React.ReactNode;
@@ -102,6 +112,38 @@ function GuestFormSheet({
         </div>
 
         <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Input
+              name="groupName"
+              list="guest-group-options"
+              label={t.guests.groupLabel}
+              placeholder={t.guests.groupPlaceholder}
+              defaultValue={existing?.groupName ?? defaultGroupName ?? ""}
+            />
+            <datalist id="guest-group-options">
+              {groupSuggestions.map((grp) => (
+                <option key={grp} value={grp} />
+              ))}
+            </datalist>
+          </div>
+
+          <div>
+            <Input
+              name="householdName"
+              list="household-options"
+              label={t.guests.household}
+              placeholder={t.guests.householdPlaceholder}
+              defaultValue={existing?.householdName ?? ""}
+            />
+            <datalist id="household-options">
+              {households.map((h) => (
+                <option key={h.id} value={h.name} />
+              ))}
+            </datalist>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3">
           <Select
             name="ageGroupId"
             label={t.guests.ageGroup}
@@ -125,9 +167,7 @@ function GuestFormSheet({
               </option>
             ))}
           </Select>
-        </div>
 
-        <div className="grid grid-cols-2 gap-3">
           <Select
             name="meal"
             label={t.guests.meal}
@@ -139,21 +179,6 @@ function GuestFormSheet({
               </option>
             ))}
           </Select>
-
-          <div>
-            <Input
-              name="householdName"
-              list="household-options"
-              label={t.guests.household}
-              placeholder={t.guests.householdPlaceholder}
-              defaultValue={existing?.householdName ?? ""}
-            />
-            <datalist id="household-options">
-              {households.map((h) => (
-                <option key={h.id} value={h.name} />
-              ))}
-            </datalist>
-          </div>
         </div>
 
         <div className="flex flex-wrap gap-4">
@@ -248,6 +273,67 @@ function GuestFormSheet({
   );
 }
 
+function RenameGroupSheet({
+  projectId,
+  groupName,
+  t,
+}: {
+  projectId: string;
+  groupName: string;
+  t: Dictionary;
+}) {
+  const [open, setOpen] = useState(false);
+  const [nextName, setNextName] = useState(groupName);
+  const [pending, startTransition] = useTransition();
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={(v) => {
+        setOpen(v);
+        if (v) setNextName(groupName);
+      }}
+      title={t.guests.renameGroup}
+      trigger={
+        <button
+          type="button"
+          aria-label={t.guests.renameGroup}
+          className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+        >
+          <Edit3 className="h-3.5 w-3.5" />
+        </button>
+      }
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          startTransition(async () => {
+            await renameGuestGroupAction(projectId, groupName, nextName);
+            setOpen(false);
+          });
+        }}
+        className="space-y-4"
+      >
+        <Input
+          label={t.guests.groupLabel}
+          value={nextName}
+          onChange={(e) => setNextName(e.target.value)}
+          placeholder={t.guests.groupPlaceholder}
+          autoFocus
+        />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+            {t.common.cancel}
+          </Button>
+          <Button type="submit" disabled={pending}>
+            {t.common.save}
+          </Button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
 export function GuestsClient({
   projectId,
   guests,
@@ -261,12 +347,25 @@ export function GuestsClient({
   households: HouseholdView[];
   t: Dictionary;
 }) {
+  const hasAnyGroup = useMemo(
+    () => guests.some((g) => g.groupName.trim() !== ""),
+    [guests],
+  );
+  const [viewMode, setViewMode] = useState<"grouped" | "list">(
+    hasAnyGroup ? "grouped" : "list",
+  );
   const [search, setSearch] = useState("");
   const [rsvpFilter, setRsvpFilter] = useState<Rsvp | "">("");
-  const [groupFilter, setGroupFilter] = useState<string>("");
+  const [ageFilter, setAgeFilter] = useState<string>("");
   const [mealFilter, setMealFilter] = useState<Meal | "">("");
+  const [customGroupFilter, setCustomGroupFilter] = useState<string>("");
   const [importOpen, setImportOpen] = useState(false);
   const [importMsg, setImportMsg] = useState<string | null>(null);
+
+  // Bulk group assignment state
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkGroupInput, setBulkGroupInput] = useState("");
   const [pending, startTransition] = useTransition();
 
   const groupNameById = useMemo(
@@ -274,20 +373,160 @@ export function GuestsClient({
     [ageGroups],
   );
 
+  const groupSuggestions = useMemo(() => {
+    const set = new Set<string>();
+    for (const g of guests) {
+      const trimmed = g.groupName.trim();
+      if (trimmed) set.add(trimmed);
+    }
+    return [...set].sort((a, b) => a.localeCompare(b, "de"));
+  }, [guests]);
+
   const visible = useMemo(
     () =>
       filterGuests(guests, {
         search,
         rsvp: rsvpFilter || null,
-        ageGroupId: groupFilter || null,
+        ageGroupId: ageFilter || null,
         meal: mealFilter || null,
+        groupName: customGroupFilter || null,
       }),
-    [guests, search, rsvpFilter, groupFilter, mealFilter],
+    [guests, search, rsvpFilter, ageFilter, mealFilter, customGroupFilter],
+  );
+
+  const buckets = useMemo(() => groupGuests(visible), [visible]);
+
+  const toggleSelectOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const toggleSelectAllVisible = () => {
+    const visibleIds = visible.map((g) => g.id);
+    const allSelected =
+      visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
+    setSelectedIds(allSelected ? [] : visibleIds);
+  };
+
+  const applyBulkGroup = (targetGroup: string) => {
+    if (selectedIds.length === 0) return;
+    startTransition(async () => {
+      await assignGuestsGroupAction(projectId, selectedIds, targetGroup);
+      setSelectedIds([]);
+      setBulkGroupInput("");
+      if (targetGroup.trim()) setViewMode("grouped");
+    });
+  };
+
+  const renderGuestRow = (g: GuestView, showGroupBadge: boolean) => (
+    <div
+      key={g.id}
+      className="p-4 flex flex-wrap items-center justify-between gap-3"
+    >
+      <div className="flex items-center gap-3 min-w-0">
+        {selecting ? (
+          <input
+            type="checkbox"
+            checked={selectedIds.includes(g.id)}
+            onChange={() => toggleSelectOne(g.id)}
+            className="h-4 w-4 shrink-0 rounded accent-[var(--accent)] cursor-pointer"
+          />
+        ) : null}
+
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold">
+              {g.firstName} {g.lastName}
+            </span>
+            <Badge>{groupNameById.get(g.ageGroupId) ?? ""}</Badge>
+            {showGroupBadge && g.groupName ? (
+              <Badge tone="accent">{g.groupName}</Badge>
+            ) : null}
+            {g.householdName ? (
+              <Badge tone="neutral">{g.householdName}</Badge>
+            ) : null}
+            {g.meal !== "unknown" ? (
+              <Badge
+                tone={
+                  g.meal === "vegan" || g.meal === "vegetarian" ? "ok" : "neutral"
+                }
+              >
+                {t.guests.meals[g.meal]}
+              </Badge>
+            ) : null}
+            {g.glutenFree ? <Badge tone="warn">{t.guests.glutenFree}</Badge> : null}
+          </div>
+          {g.allergies || g.notes ? (
+            <p className="text-xs text-[var(--muted)]">
+              {[g.allergies, g.notes].filter(Boolean).join(" · ")}
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 shrink-0">
+        <div className="inline-flex rounded-xl bg-[var(--surface-subtle)] p-0.5 text-[11px] font-medium">
+          {(["yes", "pending", "no"] as Rsvp[]).map((state) => {
+            const active = g.rsvp === state;
+            const activeColor =
+              state === "yes"
+                ? "bg-[var(--ok)] text-white"
+                : state === "no"
+                  ? "bg-[var(--danger)] text-white"
+                  : "bg-[var(--surface)] text-[var(--foreground)] shadow-xs";
+            return (
+              <button
+                key={state}
+                type="button"
+                disabled={pending}
+                onClick={() =>
+                  startTransition(() => quickGuestRsvpAction(projectId, g.id, state))
+                }
+                className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                  active ? activeColor : "text-[var(--muted)]"
+                }`}
+              >
+                {t.guests.rsvps[state]}
+              </button>
+            );
+          })}
+        </div>
+
+        <GuestFormSheet
+          projectId={projectId}
+          ageGroups={ageGroups}
+          households={households}
+          groupSuggestions={groupSuggestions}
+          existing={g}
+          t={t}
+          trigger={
+            <button
+              type="button"
+              aria-label={t.common.edit}
+              className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+            </button>
+          }
+        />
+
+        <button
+          type="button"
+          aria-label={t.common.delete}
+          disabled={pending}
+          onClick={() => startTransition(() => deleteGuestAction(projectId, g.id))}
+          className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
   );
 
   return (
     <div className="space-y-5">
-      {/* Toolbar: search + filters + add/CSV */}
+      {/* Toolbar: search + view switch + bulk group + CSV + add */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="relative flex-1 min-w-52">
           <Search className="h-4 w-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -301,6 +540,47 @@ export function GuestsClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Grouped vs Flat List switcher */}
+          <div className="inline-flex rounded-xl bg-[var(--surface-subtle)] p-0.5 text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => setViewMode("grouped")}
+              className={`px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer ${
+                viewMode === "grouped"
+                  ? "bg-[var(--surface)] text-[var(--foreground)] shadow-xs"
+                  : "text-[var(--muted)]"
+              }`}
+            >
+              <FolderKanban className="h-3.5 w-3.5" />
+              <span>{t.guests.viewGrouped}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={`px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer ${
+                viewMode === "list"
+                  ? "bg-[var(--surface)] text-[var(--foreground)] shadow-xs"
+                  : "text-[var(--muted)]"
+              }`}
+            >
+              <List className="h-3.5 w-3.5" />
+              <span>{t.guests.viewList}</span>
+            </button>
+          </div>
+
+          <Button
+            type="button"
+            variant={selecting ? "primary" : "secondary"}
+            size="sm"
+            onClick={() => {
+              setSelecting((v) => !v);
+              setSelectedIds([]);
+            }}
+          >
+            <CheckSquare className="h-3.5 w-3.5" />
+            <span>{selecting ? t.guests.doneSelecting : t.guests.selectToGroup}</span>
+          </Button>
+
           <a
             href={`/api/projects/${projectId}/guests.csv`}
             className="min-h-9 px-3 rounded-xl bg-[var(--surface-subtle)] inline-flex items-center gap-1.5 text-xs font-medium hover:opacity-85"
@@ -338,7 +618,9 @@ export function GuestsClient({
               <Textarea
                 name="csvText"
                 rows={4}
-                placeholder={"first_name;last_name;household;age_group;rsvp;meal\nAnna;Müller;Familie Müller;Erwachsener;yes;vegetarian"}
+                placeholder={
+                  "first_name;last_name;household;age_group;rsvp;meal;group\nAnna;Müller;Familie Müller;Erwachsener;yes;vegetarian;Familie Braut"
+                }
               />
               {importMsg ? <p className="text-xs text-[var(--accent)]">{importMsg}</p> : null}
               <div className="flex justify-end gap-2">
@@ -354,6 +636,7 @@ export function GuestsClient({
             projectId={projectId}
             ageGroups={ageGroups}
             households={households}
+            groupSuggestions={groupSuggestions}
             t={t}
             trigger={
               <Button size="sm">
@@ -364,6 +647,57 @@ export function GuestsClient({
           />
         </div>
       </div>
+
+      {/* Bulk group assignment bar */}
+      {selecting ? (
+        <Card className="p-3.5 flex flex-wrap items-center justify-between gap-3 border-[var(--accent)]/40">
+          <div className="flex items-center gap-3 text-xs font-medium">
+            <span>{tr(t.guests.selectedCount, { count: selectedIds.length })}</span>
+            <button
+              type="button"
+              onClick={toggleSelectAllVisible}
+              className="text-[var(--accent)] hover:underline cursor-pointer"
+            >
+              {t.guests.selectAllVisible} ({visible.length})
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              list="bulk-group-options"
+              value={bulkGroupInput}
+              onChange={(e) => setBulkGroupInput(e.target.value)}
+              placeholder={t.guests.groupPlaceholder}
+              className="min-h-9 px-3 rounded-xl bg-[var(--surface-subtle)] text-xs min-w-52 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+            />
+            <datalist id="bulk-group-options">
+              {groupSuggestions.map((grp) => (
+                <option key={grp} value={grp} />
+              ))}
+            </datalist>
+
+            <Button
+              type="button"
+              size="sm"
+              disabled={pending || selectedIds.length === 0 || !bulkGroupInput.trim()}
+              onClick={() => applyBulkGroup(bulkGroupInput)}
+            >
+              {t.guests.assignGroupAction}
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={pending || selectedIds.length === 0}
+              onClick={() => applyBulkGroup("")}
+            >
+              {t.guests.clearGroup}
+            </Button>
+          </div>
+        </Card>
+      ) : null}
 
       {/* Filter pills */}
       <div className="flex flex-wrap items-center gap-2">
@@ -382,12 +716,32 @@ export function GuestsClient({
           </button>
         ))}
 
+        {groupSuggestions.length > 0 ? (
+          <select
+            value={customGroupFilter}
+            onChange={(e) => setCustomGroupFilter(e.target.value)}
+            className="h-7 px-2.5 rounded-full bg-[var(--surface)] border border-[var(--separator)] text-xs text-[var(--muted)]"
+          >
+            <option value="">
+              {t.guests.groupLabel}: {t.common.all}
+            </option>
+            {groupSuggestions.map((grp) => (
+              <option key={grp} value={grp}>
+                {grp}
+              </option>
+            ))}
+            <option value={UNGROUPED_FILTER}>{t.guests.ungrouped}</option>
+          </select>
+        ) : null}
+
         <select
-          value={groupFilter}
-          onChange={(e) => setGroupFilter(e.target.value)}
+          value={ageFilter}
+          onChange={(e) => setAgeFilter(e.target.value)}
           className="h-7 px-2.5 rounded-full bg-[var(--surface)] border border-[var(--separator)] text-xs text-[var(--muted)]"
         >
-          <option value="">{t.guests.ageGroup}: {t.common.all}</option>
+          <option value="">
+            {t.guests.ageGroup}: {t.common.all}
+          </option>
           {ageGroups.map((ag) => (
             <option key={ag.id} value={ag.id}>
               {ag.name}
@@ -400,7 +754,9 @@ export function GuestsClient({
           onChange={(e) => setMealFilter(e.target.value as Meal | "")}
           className="h-7 px-2.5 rounded-full bg-[var(--surface)] border border-[var(--separator)] text-xs text-[var(--muted)]"
         >
-          <option value="">{t.guests.meal}: {t.common.all}</option>
+          <option value="">
+            {t.guests.meal}: {t.common.all}
+          </option>
           {(["unknown", "regular", "vegetarian", "vegan"] as Meal[]).map((m) => (
             <option key={m} value={m}>
               {t.guests.meals[m]}
@@ -409,105 +765,64 @@ export function GuestsClient({
         </select>
       </div>
 
-      {/* Guest list card */}
+      {/* Guest list rendering: Grouped vs Flat */}
       {visible.length === 0 ? (
         <Card className="p-10 text-center text-sm text-[var(--muted)]">
           {t.guests.noGuestsYet}
         </Card>
+      ) : viewMode === "grouped" ? (
+        <div className="space-y-5">
+          {buckets.map((bucket) => {
+            const title = bucket.groupName || t.guests.ungrouped;
+            return (
+              <section key={bucket.groupName || "__ungrouped__"} className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
+                    <Badge tone={bucket.groupName ? "accent" : "neutral"}>
+                      {bucket.expected} · {bucket.rsvp.yes} {t.guests.rsvps.yes},{" "}
+                      {bucket.rsvp.pending} {t.guests.rsvps.pending}
+                    </Badge>
+                    {bucket.groupName ? (
+                      <RenameGroupSheet
+                        projectId={projectId}
+                        groupName={bucket.groupName}
+                        t={t}
+                      />
+                    ) : null}
+                  </div>
+
+                  {bucket.groupName ? (
+                    <GuestFormSheet
+                      projectId={projectId}
+                      ageGroups={ageGroups}
+                      households={households}
+                      groupSuggestions={groupSuggestions}
+                      defaultGroupName={bucket.groupName}
+                      t={t}
+                      trigger={
+                        <button
+                          type="button"
+                          className="text-xs font-medium text-[var(--accent)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          <span>{t.guests.addGuest}</span>
+                        </button>
+                      }
+                    />
+                  ) : null}
+                </div>
+
+                <Card className="divide-y divide-[var(--separator)]">
+                  {bucket.guests.map((g) => renderGuestRow(g, false))}
+                </Card>
+              </section>
+            );
+          })}
+        </div>
       ) : (
         <Card className="divide-y divide-[var(--separator)]">
-          {visible.map((g) => (
-            <div
-              key={g.id}
-              className="p-4 flex flex-wrap items-center justify-between gap-3"
-            >
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold">
-                    {g.firstName} {g.lastName}
-                  </span>
-                  <Badge>{groupNameById.get(g.ageGroupId) ?? ""}</Badge>
-                  {g.householdName ? (
-                    <Badge tone="accent">{g.householdName}</Badge>
-                  ) : null}
-                  {g.meal !== "unknown" ? (
-                    <Badge
-                      tone={
-                        g.meal === "vegan" || g.meal === "vegetarian" ? "ok" : "neutral"
-                      }
-                    >
-                      {t.guests.meals[g.meal]}
-                    </Badge>
-                  ) : null}
-                  {g.glutenFree ? <Badge tone="warn">{t.guests.glutenFree}</Badge> : null}
-                </div>
-                {g.allergies || g.notes ? (
-                  <p className="text-xs text-[var(--muted)]">
-                    {[g.allergies, g.notes].filter(Boolean).join(" · ")}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                {/* Inline segmented RSVP switcher */}
-                <div className="inline-flex rounded-xl bg-[var(--surface-subtle)] p-0.5 text-[11px] font-medium">
-                  {(["yes", "pending", "no"] as Rsvp[]).map((state) => {
-                    const active = g.rsvp === state;
-                    const activeColor =
-                      state === "yes"
-                        ? "bg-[var(--ok)] text-white"
-                        : state === "no"
-                          ? "bg-[var(--danger)] text-white"
-                          : "bg-[var(--surface)] text-[var(--foreground)] shadow-xs";
-                    return (
-                      <button
-                        key={state}
-                        type="button"
-                        disabled={pending}
-                        onClick={() =>
-                          startTransition(() =>
-                            quickGuestRsvpAction(projectId, g.id, state),
-                          )
-                        }
-                        className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                          active ? activeColor : "text-[var(--muted)]"
-                        }`}
-                      >
-                        {t.guests.rsvps[state]}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <GuestFormSheet
-                  projectId={projectId}
-                  ageGroups={ageGroups}
-                  households={households}
-                  existing={g}
-                  t={t}
-                  trigger={
-                    <button
-                      type="button"
-                      aria-label={t.common.edit}
-                      className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                    </button>
-                  }
-                />
-
-                <button
-                  type="button"
-                  aria-label={t.common.delete}
-                  disabled={pending}
-                  onClick={() => startTransition(() => deleteGuestAction(projectId, g.id))}
-                  className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-subtle)] cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
+          {visible.map((g) => renderGuestRow(g, true))}
         </Card>
       )}
 

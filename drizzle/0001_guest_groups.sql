@@ -1,0 +1,1 @@
+ALTER TABLE `guests` ADD `group_name` text DEFAULT '' NOT NULL;
