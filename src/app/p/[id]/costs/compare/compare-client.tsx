@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AlertTriangle, Check, Scale, Star } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { selectOfferAction } from "@/app/actions";
+import { InfoPopover } from "@/components/info-popover";
 import { Badge, Button, Card, Input } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
 import { buildComparison } from "@/domain/comparison";
@@ -106,15 +107,18 @@ export function CompareClient({
               <p className="text-xs text-[var(--muted)]">{t.costs.fairCompareHint}</p>
             </div>
 
-            <label className="inline-flex items-center gap-2 rounded-xl bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold cursor-pointer">
-              <input
-                type="checkbox"
-                checked={fairMode}
-                onChange={(e) => setFairMode(e.target.checked)}
-                className="h-4 w-4 rounded accent-[var(--accent)]"
-              />
-              <span>{t.costs.fairCompareToggle}</span>
-            </label>
+            <div className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={fairMode}
+                  onChange={(e) => setFairMode(e.target.checked)}
+                  className="h-4 w-4 shrink-0 rounded accent-[var(--accent)]"
+                />
+                <span>{t.costs.fairCompareToggle}</span>
+              </label>
+              <InfoPopover title={t.help.fairCompareTitle} text={t.help.fairCompare} />
+            </div>
           </div>
 
           {fairMode ? (
@@ -138,11 +142,11 @@ export function CompareClient({
         </Card>
       ) : null}
 
-      <Card className="overflow-x-auto">
-        <table className="w-full min-w-[540px] text-sm border-collapse">
+      <Card className="overflow-x-auto max-w-full">
+        <table className="w-full min-w-[480px] text-sm border-collapse">
           <thead>
             <tr className="hairline-b bg-[var(--surface-subtle)]/50">
-              <th className="text-left p-4 w-44 font-medium text-xs text-[var(--muted)] sticky left-0 bg-[var(--surface)]">
+              <th className="text-left p-3 sm:p-4 w-32 sm:w-44 font-medium text-xs text-[var(--muted)] sticky left-0 bg-[var(--surface)] z-10">
                 {t.costs.categoryBreakdown}
               </th>
               {offers.map((o) => {
@@ -292,8 +296,14 @@ export function CompareClient({
 
             {/* Select action row */}
             <tr>
-              <td className="p-4 text-xs font-medium text-[var(--muted)] sticky left-0 bg-[var(--surface)]">
-                {t.common.actions}
+              <td className="p-3 sm:p-4 text-xs font-medium text-[var(--muted)] sticky left-0 bg-[var(--surface)]">
+                <span className="inline-flex items-center gap-1">
+                  <span>{t.common.actions}</span>
+                  <InfoPopover
+                    title={t.help.selectForBudgetTitle}
+                    text={t.help.selectForBudget}
+                  />
+                </span>
               </td>
               {offers.map((o) => {
                 const active = isActiveOffer(o);

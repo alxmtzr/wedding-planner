@@ -45,6 +45,7 @@ import {
   deleteCostItem,
   deleteOffer,
   deletePayment,
+  reorderCostItems,
   selectOfferInCategory,
   togglePaymentPaid,
   updateCostItem,
@@ -59,6 +60,7 @@ import {
   deleteProject,
   duplicateProject,
   listProjects,
+  reorderCategories,
   setProjectArchived,
   updateAgeGroup,
   updateCategory,
@@ -68,6 +70,7 @@ import {
   applyTaskTemplate,
   createTask,
   deleteTask,
+  reorderTasks,
   updateTask,
 } from "@/server/services/tasks";
 
@@ -604,5 +607,30 @@ export async function deleteTaskAction(projectId: string, taskId: string) {
 export async function applyTaskTemplateAction(projectId: string) {
   const actor = await requireUser();
   applyTaskTemplate(getDb(), actor, projectId, actor.locale);
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function reorderTasksAction(projectId: string, orderedTaskIds: string[]) {
+  const actor = await requireUser();
+  reorderTasks(getDb(), actor, projectId, orderedTaskIds);
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function reorderCostItemsAction(
+  projectId: string,
+  offerId: string,
+  orderedItemIds: string[],
+) {
+  const actor = await requireUser();
+  reorderCostItems(getDb(), actor, offerId, orderedItemIds);
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function reorderCategoriesAction(
+  projectId: string,
+  orderedCategoryIds: string[],
+) {
+  const actor = await requireUser();
+  reorderCategories(getDb(), actor, projectId, orderedCategoryIds);
   revalidatePath(`/p/${projectId}`, "layout");
 }

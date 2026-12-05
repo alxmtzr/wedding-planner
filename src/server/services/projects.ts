@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import crypto from "node:crypto";
 import type { HeadcountMode } from "@/domain/types";
 import { recordAudit, type Actor } from "../audit";
@@ -579,6 +579,25 @@ export function deleteCategory(db: Db, actor: Actor, categoryId: string): void {
       entityId: categoryId,
       action: "delete",
       summary: row.name,
+    });
+  });
+}
+
+/** Updates sort_order of categories within a project. */
+export function reorderCategories(
+  db: Db,
+  actor: Actor,
+  projectId: string,
+  orderedCategoryIds: readonly string[],
+): void {
+  if (orderedCategoryIds.length === 0) return;
+  const now = new Date().toISOString();
+  db.transaction((tx) => {
+    orderedCategoryIds.forEach((id, idx) => {
+      tx.update(categories)
+        .set({ sortOrder: idx, updatedAt: now, updatedBy: actor.id })
+        .where(and(eq(categories.projectId, projectId), eq(categories.id, id)))
+        .run();
     });
   });
 }

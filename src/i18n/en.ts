@@ -310,4 +310,53 @@ export const en: Dictionary = {
     exportJson: "Download all data as JSON",
     cliResetHint: "Forgot your password? Reset it on the home server with:",
   },
+  help: {
+    compareCheckboxLabel: "Compare",
+    dragReorderHint: "Drag handle to reorder",
+    budgetOverviewTitle: "Planned, Booked & Paid",
+    budgetOverview:
+      "Planned sums all shortlisted (“Active in budget”) and booked offers. Booked counts only confirmed vendors. Paid & Open track your payment progress.",
+    headcountBasisTitle: "Headcount Basis for Per-Person Pricing",
+    headcountBasis:
+      "Controls how per-person items (menus, drinks packages) are multiplied: either using fixed estimates (Planned count) or live guest list numbers (Confirmed + Pending, excluding Declined). Switchable under Project settings.",
+    costsArchitectureTitle: "How Categories & Offers Work",
+    costsArchitecture:
+      "Collect and compare as many quotes per category (e.g. Venue or Photography) as you like. Only your one selected favorite (or booked) offer per category counts toward the overall budget.",
+    selectForBudgetTitle: "What does “Select for budget” do?",
+    selectForBudget:
+      "Marks this quote as your current favorite in this category. Only selected (or booked) offers count toward your planned total budget — letting you compare e.g. 4 venues without adding all 4 to your budget at once.",
+    compareCheckboxTitle: "Compare Offers",
+    compareCheckbox:
+      "Tick 2 or more quotes (or tap “Compare offers” at the top) to view costs, included perks, and pros & cons side by side.",
+    itemCategoryTitle: "Why does each item have its own cost category?",
+    itemCategory:
+      "An all-inclusive venue quote often includes catering or a sound system. Assigning each line item to its cost category aligns matching services row-by-row in comparisons and attributes costs to the right category budget.",
+    includedToggleTitle: "Included (€0)",
+    includedToggle:
+      "Use this for services provided at no extra charge (e.g. sound system, photo booth, cleaning). They appear as a green “Included” badge in comparisons instead of missing.",
+    optionalItemTitle: "Optional Add-on",
+    optionalItem:
+      "Optional extras (e.g. late-night snack or photo booth) get a live switch in the item list so you can toggle them on and off to test scenarios.",
+    percentBaseTitle: "Percentage Base Categories",
+    percentBase:
+      "If e.g. a 10% service charge applies only to Food & Drinks (not venue rental), select those categories here. Leave empty to apply to all base items.",
+    headcountOverrideTitle: "Custom Headcount for This Offer",
+    headcountOverride:
+      "Useful when a venue enforces a minimum guest guarantee (e.g. at least 80 adults) regardless of your current guest list.",
+    fairCompareTitle: "Fill Missing Services with External Costs",
+    fairCompare:
+      "Example: Venue A costs €11,000 including catering, while Venue B is €3,500 venue-only. Enabling this adds your external catering quote (or estimate) to Venue B so totals compare apples to apples.",
+    paymentsTitle: "Payment Schedule",
+    payments:
+      "Once an offer status is set to “Booked”, you can track deposits and installments with due dates and mark them paid.",
+    guestGroupVsHouseholdTitle: "Difference: Group vs. Household",
+    guestGroup:
+      "Group organizes your list and seating (e.g. “Uni Friends”, “Bride's Family”). Household links people who share one invitation address so you can confirm or decline a whole family in one tap.",
+    bulkGroupTitle: "Assign Guests to Groups in Bulk",
+    bulkGroup:
+      "Tap “Assign groups”, tick multiple guests, enter or choose a group name at the top, and tap “Assign”.",
+    relativeTaskDueTitle: "Days Relative to Wedding",
+    relativeTaskDue:
+      "Negative numbers mean days before the wedding (e.g. -180 = ~6 months prior, 14 = 2 weeks after). If your wedding date changes, relative deadlines shift automatically.",
+  },
 };

@@ -22,6 +22,7 @@ import {
   renameGuestGroupAction,
   updateGuestAction,
 } from "@/app/actions";
+import { InfoPopover } from "@/components/info-popover";
 import { Sheet } from "@/components/sheet";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
 import { filterGuests, groupGuests, UNGROUPED_FILTER } from "@/domain/guests";
@@ -111,12 +112,18 @@ function GuestFormSheet({
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid sm:grid-cols-2 gap-3">
           <div>
             <Input
               name="groupName"
               list="guest-group-options"
               label={t.guests.groupLabel}
+              labelExtra={
+                <InfoPopover
+                  title={t.help.guestGroupVsHouseholdTitle}
+                  text={t.help.guestGroup}
+                />
+              }
               placeholder={t.guests.groupPlaceholder}
               defaultValue={existing?.groupName ?? defaultGroupName ?? ""}
             />
@@ -132,6 +139,12 @@ function GuestFormSheet({
               name="householdName"
               list="household-options"
               label={t.guests.household}
+              labelExtra={
+                <InfoPopover
+                  title={t.help.guestGroupVsHouseholdTitle}
+                  text={t.help.guestGroup}
+                />
+              }
               placeholder={t.guests.householdPlaceholder}
               defaultValue={existing?.householdName ?? ""}
             />
@@ -143,7 +156,7 @@ function GuestFormSheet({
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid sm:grid-cols-3 gap-3">
           <Select
             name="ageGroupId"
             label={t.guests.ageGroup}
@@ -422,9 +435,9 @@ export function GuestsClient({
   const renderGuestRow = (g: GuestView, showGroupBadge: boolean) => (
     <div
       key={g.id}
-      className="p-4 flex flex-wrap items-center justify-between gap-3"
+      className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0"
     >
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-3 min-w-0 flex-1 basis-48">
         {selecting ? (
           <input
             type="checkbox"
@@ -434,9 +447,9 @@ export function GuestsClient({
           />
         ) : null}
 
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold">
+        <div className="min-w-0 space-y-1 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-sm font-semibold break-words">
               {g.firstName} {g.lastName}
             </span>
             <Badge>{groupNameById.get(g.ageGroupId) ?? ""}</Badge>
@@ -458,14 +471,14 @@ export function GuestsClient({
             {g.glutenFree ? <Badge tone="warn">{t.guests.glutenFree}</Badge> : null}
           </div>
           {g.allergies || g.notes ? (
-            <p className="text-xs text-[var(--muted)]">
+            <p className="text-xs text-[var(--muted)] break-words">
               {[g.allergies, g.notes].filter(Boolean).join(" · ")}
             </p>
           ) : null}
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
         <div className="inline-flex rounded-xl bg-[var(--surface-subtle)] p-0.5 text-[11px] font-medium">
           {(["yes", "pending", "no"] as Rsvp[]).map((state) => {
             const active = g.rsvp === state;
@@ -525,27 +538,27 @@ export function GuestsClient({
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 min-w-0">
       {/* Toolbar: search + view switch + bulk group + CSV + add */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="relative flex-1 min-w-52">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+        <div className="relative flex-1 basis-56 min-w-0">
           <Search className="h-4 w-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.common.search}
-            className="w-full min-h-10 pl-9 pr-3.5 rounded-xl bg-[var(--surface)] border border-[var(--separator)] text-sm focus:border-[var(--accent)] focus:outline-none"
+            className="w-full min-h-10 pl-9 pr-3.5 rounded-xl bg-[var(--surface)] border border-[var(--separator)] text-base sm:text-sm focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
           {/* Grouped vs Flat List switcher */}
           <div className="inline-flex rounded-xl bg-[var(--surface-subtle)] p-0.5 text-xs font-medium">
             <button
               type="button"
               onClick={() => setViewMode("grouped")}
-              className={`px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`pressable px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer ${
                 viewMode === "grouped"
                   ? "bg-[var(--surface)] text-[var(--foreground)] shadow-xs"
                   : "text-[var(--muted)]"
@@ -557,7 +570,7 @@ export function GuestsClient({
             <button
               type="button"
               onClick={() => setViewMode("list")}
-              className={`px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`pressable px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer ${
                 viewMode === "list"
                   ? "bg-[var(--surface)] text-[var(--foreground)] shadow-xs"
                   : "text-[var(--muted)]"
@@ -568,18 +581,21 @@ export function GuestsClient({
             </button>
           </div>
 
-          <Button
-            type="button"
-            variant={selecting ? "primary" : "secondary"}
-            size="sm"
-            onClick={() => {
-              setSelecting((v) => !v);
-              setSelectedIds([]);
-            }}
-          >
-            <CheckSquare className="h-3.5 w-3.5" />
-            <span>{selecting ? t.guests.doneSelecting : t.guests.selectToGroup}</span>
-          </Button>
+          <div className="inline-flex items-center gap-1">
+            <Button
+              type="button"
+              variant={selecting ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => {
+                setSelecting((v) => !v);
+                setSelectedIds([]);
+              }}
+            >
+              <CheckSquare className="h-3.5 w-3.5" />
+              <span>{selecting ? t.guests.doneSelecting : t.guests.selectToGroup}</span>
+            </Button>
+            <InfoPopover title={t.help.bulkGroupTitle} text={t.help.bulkGroup} />
+          </div>
 
           <a
             href={`/api/projects/${projectId}/guests.csv`}
@@ -662,14 +678,14 @@ export function GuestsClient({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <input
               type="text"
               list="bulk-group-options"
               value={bulkGroupInput}
               onChange={(e) => setBulkGroupInput(e.target.value)}
               placeholder={t.guests.groupPlaceholder}
-              className="min-h-9 px-3 rounded-xl bg-[var(--surface-subtle)] text-xs min-w-52 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+              className="min-h-9 px-3 rounded-xl bg-[var(--surface-subtle)] text-base sm:text-xs flex-1 sm:w-52 min-w-0 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
             />
             <datalist id="bulk-group-options">
               {groupSuggestions.map((grp) => (
@@ -720,7 +736,7 @@ export function GuestsClient({
           <select
             value={customGroupFilter}
             onChange={(e) => setCustomGroupFilter(e.target.value)}
-            className="h-7 px-2.5 rounded-full bg-[var(--surface)] border border-[var(--separator)] text-xs text-[var(--muted)]"
+            className="h-8 px-2.5 rounded-full bg-[var(--surface)] border border-[var(--separator)] text-base sm:text-xs text-[var(--muted)] max-w-full"
           >
             <option value="">
               {t.guests.groupLabel}: {t.common.all}
@@ -737,7 +753,7 @@ export function GuestsClient({
         <select
           value={ageFilter}
           onChange={(e) => setAgeFilter(e.target.value)}
-          className="h-7 px-2.5 rounded-full bg-[var(--surface)] border border-[var(--separator)] text-xs text-[var(--muted)]"
+          className="h-8 px-2.5 rounded-full bg-[var(--surface)] border border-[var(--separator)] text-base sm:text-xs text-[var(--muted)] max-w-full"
         >
           <option value="">
             {t.guests.ageGroup}: {t.common.all}
@@ -752,7 +768,7 @@ export function GuestsClient({
         <select
           value={mealFilter}
           onChange={(e) => setMealFilter(e.target.value as Meal | "")}
-          className="h-7 px-2.5 rounded-full bg-[var(--surface)] border border-[var(--separator)] text-xs text-[var(--muted)]"
+          className="h-8 px-2.5 rounded-full bg-[var(--surface)] border border-[var(--separator)] text-base sm:text-xs text-[var(--muted)] max-w-full"
         >
           <option value="">
             {t.guests.meal}: {t.common.all}

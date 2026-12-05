@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -10,12 +10,44 @@ function shotPath(name: string): string | null {
   return path.join(SCREENSHOT_DIR, name);
 }
 
-test("full wedding planning flow (desktop + mobile)", async ({ page }) => {
-  const e2eDb = "/tmp/wp-playwright-e2e.db";
-  if (fs.existsSync(e2eDb)) {
-    // Server already opened it; only cleaned prior to run.
-  }
+/** Asserts zero horizontal viewport overflow and iOS-safe >=16px form inputs on mobile. */
+async function assertMobileViewportClean(page: Page, viewportWidth: number, routeLabel: string) {
+  const metrics = await page.evaluate(() => {
+    const doc = document.documentElement;
+    const tooSmallInputs: string[] = [];
+    const controls = document.querySelectorAll<HTMLElement>("input, select, textarea");
+    for (const el of controls) {
+      if (el instanceof HTMLInputElement && (el.type === "hidden" || el.type === "checkbox" || el.type === "file")) {
+        continue;
+      }
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+      const fontSize = parseFloat(window.getComputedStyle(el).fontSize);
+      if (fontSize < 16) {
+        tooSmallInputs.push(`${el.tagName.toLowerCase()}[name="${el.getAttribute("name") ?? ""}"]:${fontSize}px`);
+      }
+    }
+    return {
+      scrollWidth: doc.scrollWidth,
+      clientWidth: doc.clientWidth,
+      tooSmallInputs,
+    };
+  });
 
+  expect(
+    metrics.scrollWidth,
+    `Horizontal overflow on ${routeLabel} at ${viewportWidth}px (${metrics.scrollWidth} > ${metrics.clientWidth})`,
+  ).toBeLessThanOrEqual(metrics.clientWidth);
+
+  expect(
+    metrics.tooSmallInputs,
+    `Inputs < 16px trigger iOS auto-zoom on ${routeLabel} at ${viewportWidth}px`,
+  ).toEqual([]);
+}
+
+test("full wedding planning flow, drag-and-drop, info popovers & mobile viewports", async ({
+  page,
+}) => {
   // 1. First-run setup redirects from / to /setup
   await page.goto("/");
   await expect(page).toHaveURL(/\/setup/);
@@ -39,13 +71,18 @@ test("full wedding planning flow (desktop + mobile)", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Sam & Robin" })).toBeVisible();
   const projectUrl = page.url();
 
+  // Verify contextual (i) InfoPopover opens cleanly on Dashboard
+  await page.getByRole("button", { name: "Geplant, Gebucht & Bezahlt" }).click();
+  await expect(page.getByText(/Geplant summiert alle favorisierten/)).toBeVisible();
+  await page.keyboard.press("Escape");
+
   // 4. Navigate to Costs -> Location -> add two offers
   await page.click('a:has-text("Kosten")');
   await expect(page).toHaveURL(/\/costs$/);
   await page.click('a:has-text("Location")');
 
   // Offer 1: Schloss Seeblick
-  await page.click('button:has-text("Angebot hinzufügen")');
+  await page.locator('button:has-text("Angebot hinzufügen")').first().click();
   await page.fill('input[name="vendorName"]', "Schloss Seeblick");
   await page.selectOption('select[name="status"]', "visited");
   await page.selectOption('select[name="rating"]', "5");
@@ -53,7 +90,8 @@ test("full wedding planning flow (desktop + mobile)", async ({ page }) => {
   await page.click('button[type="submit"]:has-text("Anlegen")');
 
   await expect(page).toHaveURL(/\/offers\//);
-  // Add flat rental + per-person catering item + optional photobooth
+  const firstOfferUrl = page.url();
+
   await page.click('button:has-text("Position hinzufügen")');
   await page.fill('input[name="label"]', "Saalmiete exklusiv");
   await page.fill('input[name="amount"]', "3500");
@@ -69,12 +107,20 @@ test("full wedding planning flow (desktop + mobile)", async ({ page }) => {
   await page.click('button[type="submit"]:has-text("Speichern")');
   await expect(page.getByText("Menü & Getränke")).toBeVisible();
 
+  // Add included (€0) sound system via quick preset
+  await page.click('button:has-text("Position hinzufügen")');
+  await page.click('button:has-text("+ Musikanlage & Technik")');
+  await page.locator('label:has-text("Inklusive (ohne Aufpreis / 0 €)") input').check();
+  await page.click('button[type="submit"]:has-text("Speichern")');
+  await expect(page.getByText("Musikanlage & Technik")).toBeVisible();
+
   const offerShot = shotPath("offer-calculator-desktop.png");
   if (offerShot) await page.screenshot({ path: offerShot, fullPage: true });
 
   // Back to Location category and add Offer 2: Gutshof Sonnental
   await page.click('a:has-text("Location")');
-  await page.click('button:has-text("Angebot hinzufügen")');
+  const categoryUrl = page.url();
+  await page.locator('button:has-text("Angebot hinzufügen")').first().click();
   await page.fill('input[name="vendorName"]', "Gutshof Sonnental");
   await page.selectOption('select[name="status"]', "quoted");
   await page.selectOption('select[name="rating"]', "4");
@@ -96,19 +142,22 @@ test("full wedding planning flow (desktop + mobile)", async ({ page }) => {
   await page.click('a:has-text("Location")');
   await page.click('a:has-text("Angebote vergleichen")');
   await expect(page).toHaveURL(/\/costs\/compare/);
+  const compareUrl = page.url();
   await expect(page.getByText("Schloss Seeblick")).toBeVisible();
   await expect(page.getByText("Gutshof Sonnental")).toBeVisible();
   await expect(page.getByText("Günstigstes")).toBeVisible();
+  await expect(page.getByText("Nicht enthalten")).toBeVisible();
 
   const compareShot = shotPath("comparison-desktop.png");
   if (compareShot) await page.screenshot({ path: compareShot, fullPage: true });
 
-  // 6. Guest list: add a guest
+  // 6. Guest list: add a grouped guest
   await page.click('a:has-text("Gäste")');
   await expect(page).toHaveURL(/\/guests$/);
-  await page.click('button:has-text("Gast hinzufügen")');
+  await page.locator('button:has-text("Gast hinzufügen")').first().click();
   await page.fill('input[name="firstName"]', "Anna");
   await page.fill('input[name="lastName"]', "Müller");
+  await page.fill('input[name="groupName"]', "Kommilitonen");
   await page.selectOption('select[name="rsvp"]', "yes");
   await page.selectOption('select[name="meal"]', "vegetarian");
   await page.fill('input[name="householdName"]', "Familie Müller");
@@ -119,29 +168,81 @@ test("full wedding planning flow (desktop + mobile)", async ({ page }) => {
   const guestsShot = shotPath("guests-desktop.png");
   if (guestsShot) await page.screenshot({ path: guestsShot, fullPage: true });
 
-  // 7. Tasks: tick off a task and verify it moves to the Completed section
+  // 7. Tasks: reorder via drag handle & tick off a task
   await page.click('a:has-text("Aufgaben")');
   await expect(page).toHaveURL(/\/tasks$/);
+  const handles = page.getByRole("button", {
+    name: "Am Griff ziehen, um die Reihenfolge anzupassen",
+  });
+  const firstBox = await handles.nth(0).boundingBox();
+  const secondBox = await handles.nth(1).boundingBox();
+  if (firstBox && secondBox) {
+    await page.mouse.move(firstBox.x + firstBox.width / 2, firstBox.y + firstBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(
+      secondBox.x + secondBox.width / 2,
+      secondBox.y + secondBox.height + 8,
+      { steps: 8 },
+    );
+    await page.mouse.up();
+  }
+
   await page.locator('input[type="checkbox"]').first().click();
   await expect(page.getByText("Erledigt (1)")).toBeVisible();
 
-  // 8. Dashboard check + English language toggle + mobile viewport check
+  // 8. Language switch check on Dashboard
   await page.goto(projectUrl);
   await expect(page.getByText("Letzte Änderungen")).toBeVisible();
-
   const dashShot = shotPath("dashboard-desktop.png");
   if (dashShot) await page.screenshot({ path: dashShot, fullPage: true });
 
-  // Switch to English and back to German
   await page.getByRole("button", { name: "en", exact: true }).first().click();
   await expect(page.getByText("Recent Changes")).toBeVisible();
   await page.getByRole("button", { name: "de", exact: true }).first().click();
   await expect(page.getByText("Letzte Änderungen")).toBeVisible();
 
-  // Mobile iPhone viewport check
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(projectUrl);
-  await expect(page.getByRole("heading", { name: "Sam & Robin" })).toBeVisible();
+  // 9. Multi-device mobile viewport verification (iPhone SE, iPhone mini, iPhone 16, Pixel/Galaxy)
+  const mobileFormats = [
+    { name: "iPhone SE", width: 320, height: 568 },
+    { name: "iPhone mini", width: 375, height: 812 },
+    { name: "iPhone 16", width: 393, height: 852 },
+    { name: "Android Pixel/Galaxy", width: 412, height: 915 },
+  ];
+
+  const routesToVerify = [
+    { label: "Dashboard", url: projectUrl },
+    { label: "Costs", url: `${projectUrl}/costs` },
+    { label: "Category", url: categoryUrl },
+    { label: "Offer Calculator", url: firstOfferUrl },
+    { label: "Comparison", url: compareUrl },
+    { label: "Guests", url: `${projectUrl}/guests` },
+    { label: "Tasks", url: `${projectUrl}/tasks` },
+    { label: "Project Settings", url: `${projectUrl}/settings` },
+    { label: "Account Settings", url: "/settings" },
+  ];
+
+  for (const device of mobileFormats) {
+    await page.setViewportSize({ width: device.width, height: device.height });
+    for (const route of routesToVerify) {
+      await page.goto(route.url);
+      await assertMobileViewportClean(page, device.width, `${device.name}:${route.label}`);
+    }
+
+    // Verify (i) popover stays strictly within viewport bounds on narrow mobile screens
+    await page.goto(categoryUrl);
+    await page.getByRole("button", { name: 'Was macht „Für Budget auswählen“?' }).first().click();
+    const popBox = await page.locator(".popover-content").first().boundingBox();
+    expect(popBox).not.toBeNull();
+    if (popBox) {
+      expect(popBox.x).toBeGreaterThanOrEqual(0);
+      expect(popBox.x + popBox.width).toBeLessThanOrEqual(device.width);
+    }
+  }
+
   const mobileShot = shotPath("dashboard-mobile.png");
-  if (mobileShot) await page.screenshot({ path: mobileShot });
+  if (mobileShot) {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto(projectUrl);
+    await page.screenshot({ path: mobileShot });
+  }
 });

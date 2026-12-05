@@ -13,6 +13,8 @@
   --ok: #28a745;
   --warn: #ff9500;
   --danger: #ff3b30;
+  --ease-apple: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -35,6 +37,9 @@
 html {
   color-scheme: light dark;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
+  max-width: 100vw;
 }
 
 body {
@@ -43,6 +48,9 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI",
     Roboto, Helvetica, Arial, sans-serif;
   font-feature-settings: "kern" 1;
+  overflow-x: clip;
+  max-width: 100vw;
+  touch-action: manipulation;
 }
 
 .tabular {
@@ -53,6 +61,32 @@ body {
   background-color: var(--surface);
   border: 1px solid var(--separator);
   border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  transition:
+    border-color 180ms ease,
+    box-shadow 220ms var(--ease-spring),
+    transform 180ms var(--ease-apple);
+}
+
+.interactive-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--separator));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
+}
+
+.interactive-card:active {
+  transform: scale(0.99);
+}
+
+.pressable {
+  transition:
+    transform 150ms var(--ease-apple),
+    background-color 150ms ease,
+    opacity 150ms ease,
+    color 150ms ease;
+}
+
+.pressable:active:not(:disabled) {
+  transform: scale(0.965);
 }
 
 .hairline-b {
@@ -64,7 +98,137 @@ body {
 }
 
 .frosted {
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  background-color: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  background-color: color-mix(in srgb, var(--surface) 80%, transparent);
+}
+
+/* Apple-style page & modal/sheet animations */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-up-in {
+  from {
+    opacity: 0.6;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheet-up-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes dialog-zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dialog-zoom-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-page {
+  animation: page-enter 240ms var(--ease-spring) both;
+}
+
+.sheet-overlay[data-state="open"] {
+  animation: overlay-in 200ms ease forwards;
+}
+
+.sheet-overlay[data-state="closed"] {
+  animation: overlay-out 160ms ease forwards;
+}
+
+.sheet-content[data-state="open"] {
+  animation: sheet-up-in 320ms var(--ease-apple) forwards;
+}
+
+.sheet-content[data-state="closed"] {
+  animation: sheet-up-out 220ms var(--ease-apple) forwards;
+}
+
+@media (min-width: 640px) {
+  .sheet-content[data-state="open"] {
+    animation: dialog-zoom-in 220ms var(--ease-spring) forwards;
+  }
+  .sheet-content[data-state="closed"] {
+    animation: dialog-zoom-out 150ms ease forwards;
+  }
+}
+
+.popover-content[data-state="open"] {
+  animation: popover-in 170ms var(--ease-spring) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page,
+  .sheet-overlay,
+  .sheet-content,
+  .popover-content,
+  .surface-card,
+  .pressable {
+    animation: none !important;
+    transition: none !important;
+  }
 }

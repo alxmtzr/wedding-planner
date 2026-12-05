@@ -325,6 +325,25 @@ export function deleteCostItem(db: Db, actor: Actor, itemId: string): void {
   });
 }
 
+/** Updates sort_order of cost items within an offer. */
+export function reorderCostItems(
+  db: Db,
+  actor: Actor,
+  offerId: string,
+  orderedItemIds: readonly string[],
+): void {
+  if (orderedItemIds.length === 0) return;
+  const now = new Date().toISOString();
+  db.transaction((tx) => {
+    orderedItemIds.forEach((id, idx) => {
+      tx.update(costItems)
+        .set({ sortOrder: idx, updatedAt: now, updatedBy: actor.id })
+        .where(and(eq(costItems.offerId, offerId), eq(costItems.id, id)))
+        .run();
+    });
+  });
+}
+
 /** Payment tracking for booked offers. */
 export interface PaymentInput {
   offerId: string;

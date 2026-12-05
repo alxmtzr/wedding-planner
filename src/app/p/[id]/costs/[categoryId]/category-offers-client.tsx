@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { createOfferAction, selectOfferAction } from "@/app/actions";
+import { InfoPopover } from "@/components/info-popover";
 import { Sheet } from "@/components/sheet";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
@@ -84,14 +85,20 @@ export function NewOfferSheet({
           </Select>
         </div>
 
-        <label className="flex items-center gap-2.5 text-sm cursor-pointer">
-          <input
-            type="checkbox"
-            name="isSelected"
-            className="h-4 w-4 rounded accent-[var(--accent)]"
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-subtle)] px-3.5 py-2.5">
+          <label className="flex items-center gap-2.5 text-sm cursor-pointer min-w-0">
+            <input
+              type="checkbox"
+              name="isSelected"
+              className="h-4 w-4 shrink-0 rounded accent-[var(--accent)]"
+            />
+            <span className="truncate">{t.costs.selectForBudget}</span>
+          </label>
+          <InfoPopover
+            title={t.help.selectForBudgetTitle}
+            text={t.help.selectForBudget}
           />
-          <span>{t.costs.selectForBudget}</span>
-        </label>
+        </div>
 
         <button
           type="button"
@@ -110,15 +117,15 @@ export function NewOfferSheet({
               label={t.costs.capacity}
               placeholder="120"
             />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-2 gap-3">
               <Textarea name="pros" rows={2} label={t.costs.pros} />
               <Textarea name="cons" rows={2} label={t.costs.cons} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-2 gap-3">
               <Input name="contactName" label={t.costs.contactName} />
               <Input name="phone" label={t.costs.phone} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid sm:grid-cols-2 gap-3">
               <Input name="email" type="email" label={t.costs.email} />
               <Input name="website" label={t.costs.website} />
             </div>
@@ -160,14 +167,18 @@ export function CategoryOffersClient({
   const compareIds = checked.length >= 2 ? checked : offers.map((o) => o.id);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-w-0">
       {offers.length >= 2 ? (
-        <div className="flex items-center justify-end">
+        <div className="flex items-center justify-end gap-1.5">
+          <InfoPopover
+            title={t.help.compareCheckboxTitle}
+            text={t.help.compareCheckbox}
+          />
           <Link
             href={`/p/${projectId}/costs/compare?categoryId=${categoryId}&ids=${compareIds.join(",")}`}
-            className="min-h-9 px-3.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-85"
+            className="pressable min-h-9 px-3.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-85"
           >
-            <Columns2 className="h-4 w-4" />
+            <Columns2 className="h-4 w-4 shrink-0" />
             <span>
               {checked.length >= 2
                 ? tr(t.costs.compareSelected, { count: checked.length })
@@ -192,13 +203,14 @@ export function CategoryOffersClient({
             return (
               <Card
                 key={o.id}
-                className={`p-5 flex flex-col justify-between gap-4 transition-shadow ${
+                interactive
+                className={`p-5 flex flex-col justify-between gap-4 ${
                   active ? "ring-2 ring-[var(--accent)]" : ""
                 }`}
               >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                <div className="space-y-2 min-w-0">
+                  <div className="flex items-start justify-between gap-2 min-w-0">
+                    <div className="min-w-0 flex-1">
                       <Link
                         href={`/p/${projectId}/offers/${o.id}`}
                         className="text-lg font-semibold tracking-tight hover:text-[var(--accent)] block truncate"
@@ -228,13 +240,16 @@ export function CategoryOffersClient({
                     </div>
 
                     {offers.length >= 2 ? (
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => toggleCompare(o.id)}
-                        aria-label={`Compare ${o.vendorName}`}
-                        className="h-4 w-4 mt-1 rounded accent-[var(--accent)] cursor-pointer"
-                      />
+                      <label className="pressable inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--surface-subtle)] text-[11px] font-medium text-[var(--muted)] cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleCompare(o.id)}
+                          aria-label={`${t.help.compareCheckboxLabel} ${o.vendorName}`}
+                          className="h-3.5 w-3.5 rounded accent-[var(--accent)] cursor-pointer"
+                        />
+                        <span>{t.help.compareCheckboxLabel}</span>
+                      </label>
                     ) : null}
                   </div>
 
@@ -253,15 +268,17 @@ export function CategoryOffersClient({
                   {o.overCapacity && o.capacity ? (
                     <p className="text-xs text-[var(--warn)] inline-flex items-center gap-1">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                      {tr(t.costs.overCapacityWarning, {
-                        headcount: o.headcount,
-                        capacity: o.capacity,
-                      })}
+                      <span className="break-words">
+                        {tr(t.costs.overCapacityWarning, {
+                          headcount: o.headcount,
+                          capacity: o.capacity,
+                        })}
+                      </span>
                     </p>
                   ) : null}
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-3 hairline-t">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 hairline-t">
                   <Link
                     href={`/p/${projectId}/offers/${o.id}`}
                     className="text-xs font-semibold text-[var(--accent)] hover:underline"
@@ -269,22 +286,28 @@ export function CategoryOffersClient({
                     {t.costs.itemsTitle} ({o.itemCount}) →
                   </Link>
                   {o.status !== "rejected" ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={active ? "primary" : "secondary"}
-                      disabled={pending || o.status === "booked"}
-                      onClick={() =>
-                        startTransition(() =>
-                          selectOfferAction(projectId, o.id, !o.isSelected),
-                        )
-                      }
-                    >
-                      {active ? <Check className="h-3.5 w-3.5" /> : null}
-                      <span>
-                        {active ? t.costs.selectedForBudget : t.costs.selectForBudget}
-                      </span>
-                    </Button>
+                    <div className="inline-flex items-center gap-1">
+                      <InfoPopover
+                        title={t.help.selectForBudgetTitle}
+                        text={t.help.selectForBudget}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={active ? "primary" : "secondary"}
+                        disabled={pending || o.status === "booked"}
+                        onClick={() =>
+                          startTransition(() =>
+                            selectOfferAction(projectId, o.id, !o.isSelected),
+                          )
+                        }
+                      >
+                        {active ? <Check className="h-3.5 w-3.5" /> : null}
+                        <span>
+                          {active ? t.costs.selectedForBudget : t.costs.selectForBudget}
+                        </span>
+                      </Button>
+                    </div>
                   ) : null}
                 </div>
               </Card>
