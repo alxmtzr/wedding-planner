@@ -1,0 +1,846 @@
+"use client";
+
+import {
+  Check,
+  Edit3,
+  Mail,
+  Phone,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { useState, useTransition } from "react";
+import {
+  createCostItemAction,
+  createPaymentAction,
+  deleteCostItemAction,
+  deleteOfferAction,
+  deletePaymentAction,
+  selectOfferAction,
+  toggleCostItemEnabledAction,
+  togglePaymentPaidAction,
+  updateCostItemAction,
+  updateOfferAction,
+} from "@/app/actions";
+import { Sheet } from "@/components/sheet";
+import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
+import { formatMoney, parseMoney } from "@/domain/money";
+import type { AgeGroup, CostItem, CostItemType, Headcount, OfferStatus } from "@/domain/types";
+import { tr, type Dictionary, type Locale } from "@/i18n";
+import type { Contact } from "@/server/db/schema";
+
+interface CategoryOption {
+  id: string;
+  name: string;
+}
+
+export function CostItemFormSheet({
+  projectId,
+  offerId,
+  defaultCategoryId,
+  categories,
+  ageGroups,
+  existing,
+  t,
+  trigger,
+}: {
+  projectId: string;
+  offerId: string;
+  defaultCategoryId: string;
+  categories: CategoryOption[];
+  ageGroups: AgeGroup[];
+  existing?: CostItem;
+  t: Dictionary;
+  trigger: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [type, setType] = useState<CostItemType>(existing?.type ?? "flat");
+  const [unitPrice, setUnitPrice] = useState(
+    existing ? String(existing.amountCents / 100) : "",
+  );
+  const [useGroupPrices, setUseGroupPrices] = useState(Boolean(existing?.groupPrices));
+  const [groupPrices, setGroupPrices] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {};
+    if (existing?.groupPrices) {
+      for (const [gid, cents] of Object.entries(existing.groupPrices)) {
+        init[gid] = String(cents / 100);
+      }
+    }
+    return init;
+  });
+  const [discountPercentMode, setDiscountPercentMode] = useState(
+    existing?.type === "discount" && existing.percent > 0,
+  );
+
+  const applyQuickHalfChild = () => {
+    const baseCents = parseMoney(unitPrice) ?? 0;
+    const next: Record<string, string> = {};
+    ageGroups.forEach((ag, idx) => {
+      const lower = ag.name.toLowerCase();
+      if (lower.includes("baby") || idx === 0) {
+        next[ag.id] = "0";
+      } else if (lower.includes("kind") || lower.includes("child")) {
+        next[ag.id] = String(Math.round(baseCents / 2) / 100);
+      } else {
+        next[ag.id] = String(baseCents / 100);
+      }
+    });
+    setUseGroupPrices(true);
+    setGroupPrices(next);
+  };
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={setOpen}
+      title={existing ? t.common.edit : t.costs.addItem}
+      trigger={trigger}
+    >
+      <form
+        action={async (fd) => {
+          if (existing) {
+            await updateCostItemAction(projectId, existing.id, fd);
+          } else {
+            await createCostItemAction(projectId, offerId, fd);
+          }
+          setOpen(false);
+        }}
+        className="space-y-4"
+      >
+        <Input
+          name="label"
+          label={t.costs.itemLabel}
+          placeholder={t.costs.itemLabelPlaceholder}
+          defaultValue={existing?.label ?? ""}
+          required
+          autoFocus
+        />
+
+        <div className="grid grid-cols-2 gap-3">
+          <Select
+            name="type"
+            label={t.costs.itemType}
+            value={type}
+            onChange={(e) => setType(e.target.value as CostItemType)}
+          >
+            {(Object.keys(t.costs.itemTypes) as CostItemType[]).map((tp) => (
+              <option key={tp} value={tp}>
+                {t.costs.itemTypes[tp]}
+              </option>
+            ))}
+          </Select>
+
+          <Select
+            name="categoryId"
+            label={t.costs.itemCategory}
+            defaultValue={existing?.categoryId ?? defaultCategoryId}
+          >
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        {(type === "flat" ||
+          type === "per_person" ||
+          type === "per_hour" ||
+          type === "per_unit") && (
+          <div className="grid grid-cols-2 gap-3">
+            <div className={type === "flat" || type === "per_person" ? "col-span-2" : ""}>
+              <Input
+                name="amount"
+                inputMode="decimal"
+                label={t.costs.unitPrice}
+                value={unitPrice}
+                onChange={(e) => setUnitPrice(e.target.value)}
+                placeholder="85,00"
+                required
+              />
+            </div>
+            {(type === "per_hour" || type === "per_unit") && (
+              <Input
+                name="quantity"
+                inputMode="decimal"
+                label={type === "per_hour" ? t.costs.quantityHours : t.costs.quantityUnits}
+                defaultValue={existing ? String(existing.quantity) : "1"}
+                required
+              />
+            )}
+          </div>
+        )}
+
+        {type === "per_person" && (
+          <div className="rounded-xl bg-[var(--surface-subtle)] p-3.5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  name="useGroupPrices"
+                  checked={useGroupPrices}
+                  onChange={(e) => setUseGroupPrices(e.target.checked)}
+                  className="h-4 w-4 rounded accent-[var(--accent)]"
+                />
+                <span>{t.costs.pricePerAgeGroup}</span>
+              </label>
+              <button
+                type="button"
+                onClick={applyQuickHalfChild}
+                className="text-[11px] font-medium text-[var(--accent)] hover:underline cursor-pointer"
+              >
+                {t.costs.quickHalfChild}
+              </button>
+            </div>
+            {useGroupPrices && (
+              <div className="grid grid-cols-3 gap-2">
+                {ageGroups.map((ag) => (
+                  <Input
+                    key={ag.id}
+                    name={`gp_${ag.id}`}
+                    inputMode="decimal"
+                    label={ag.name}
+                    value={groupPrices[ag.id] ?? unitPrice}
+                    onChange={(e) =>
+                      setGroupPrices((prev) => ({ ...prev, [ag.id]: e.target.value }))
+                    }
+                    className="bg-[var(--surface)]"
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {type === "percentage" && (
+          <div className="space-y-3">
+            <Input
+              name="percent"
+              inputMode="decimal"
+              label={t.costs.percentValue}
+              defaultValue={existing ? String(existing.percent) : "10"}
+              required
+            />
+            <div>
+              <p className="text-xs font-medium text-[var(--muted)] mb-1.5">
+                {t.costs.percentBase}
+              </p>
+              <div className="flex flex-wrap gap-2 max-h-28 overflow-y-auto">
+                {categories.map((c) => (
+                  <label
+                    key={c.id}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--surface-subtle)] text-xs cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      name="percentBaseCategoryIds"
+                      value={c.id}
+                      defaultChecked={existing?.percentBaseCategoryIds.includes(c.id)}
+                      className="rounded accent-[var(--accent)]"
+                    />
+                    <span>{c.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {type === "discount" && (
+          <div className="space-y-3">
+            <div className="inline-flex rounded-xl bg-[var(--surface-subtle)] p-0.5 text-xs font-medium">
+              <button
+                type="button"
+                onClick={() => setDiscountPercentMode(false)}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer ${
+                  !discountPercentMode ? "bg-[var(--surface)] shadow-xs" : "text-[var(--muted)]"
+                }`}
+              >
+                {t.costs.discountModeFixed}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDiscountPercentMode(true)}
+                className={`px-3 py-1.5 rounded-lg cursor-pointer ${
+                  discountPercentMode ? "bg-[var(--surface)] shadow-xs" : "text-[var(--muted)]"
+                }`}
+              >
+                {t.costs.discountModePercent}
+              </button>
+            </div>
+            {discountPercentMode ? (
+              <Input
+                name="percent"
+                inputMode="decimal"
+                label={t.costs.percentValue}
+                defaultValue={existing?.percent ? String(existing.percent) : "5"}
+                required
+              />
+            ) : (
+              <Input
+                name="amount"
+                inputMode="decimal"
+                label={t.costs.discountModeFixed}
+                value={unitPrice}
+                onChange={(e) => setUnitPrice(e.target.value)}
+                required
+              />
+            )}
+          </div>
+        )}
+
+        <label className="flex items-center gap-2.5 text-sm cursor-pointer">
+          <input
+            type="checkbox"
+            name="isOptional"
+            defaultChecked={existing?.isOptional ?? false}
+            className="h-4 w-4 rounded accent-[var(--accent)]"
+          />
+          <span>{t.costs.optionalItem}</span>
+        </label>
+
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+            {t.common.cancel}
+          </Button>
+          <Button type="submit">{t.common.save}</Button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
+export function EditOfferSheet({
+  projectId,
+  offer,
+  ageGroups,
+  projectHeadcountTotal,
+  t,
+}: {
+  projectId: string;
+  offer: {
+    id: string;
+    categoryId: string;
+    vendorName: string;
+    status: OfferStatus;
+    isSelected: boolean;
+    rating: number | null;
+    pros: string[];
+    cons: string[];
+    capacity: number | null;
+    headcountOverride: Record<string, number> | null;
+    contact: Contact;
+    notes: string;
+  };
+  ageGroups: AgeGroup[];
+  projectHeadcountTotal: number;
+  t: Dictionary;
+}) {
+  const [open, setOpen] = useState(false);
+  const [useOverride, setUseOverride] = useState(Boolean(offer.headcountOverride));
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={setOpen}
+      title={t.common.edit}
+      trigger={
+        <Button variant="secondary" size="sm">
+          <Edit3 className="h-3.5 w-3.5" />
+          <span>{t.common.edit}</span>
+        </Button>
+      }
+    >
+      <form
+        action={async (fd) => {
+          await updateOfferAction(projectId, offer.id, fd);
+          setOpen(false);
+        }}
+        className="space-y-4"
+      >
+        <Input
+          name="vendorName"
+          label={t.costs.vendorName}
+          defaultValue={offer.vendorName}
+          required
+        />
+        <div className="grid grid-cols-3 gap-3">
+          <Select name="status" label={t.costs.status} defaultValue={offer.status}>
+            {(Object.keys(t.costs.statuses) as OfferStatus[]).map((st) => (
+              <option key={st} value={st}>
+                {t.costs.statuses[st]}
+              </option>
+            ))}
+          </Select>
+          <Select
+            name="rating"
+            label={t.costs.rating}
+            defaultValue={String(offer.rating ?? 0)}
+          >
+            <option value="0">—</option>
+            {[5, 4, 3, 2, 1].map((r) => (
+              <option key={r} value={r}>
+                {"★".repeat(r)}
+              </option>
+            ))}
+          </Select>
+          <Input
+            name="capacity"
+            type="number"
+            min={0}
+            label={t.costs.capacity}
+            defaultValue={offer.capacity ?? ""}
+          />
+        </div>
+
+        <label className="flex items-center gap-2.5 text-sm cursor-pointer">
+          <input
+            type="checkbox"
+            name="isSelected"
+            defaultChecked={offer.isSelected}
+            className="h-4 w-4 rounded accent-[var(--accent)]"
+          />
+          <span>{t.costs.selectForBudget}</span>
+        </label>
+
+        <div className="rounded-xl bg-[var(--surface-subtle)] p-3.5 space-y-2.5">
+          <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+            <input
+              type="checkbox"
+              name="useHeadcountOverride"
+              checked={useOverride}
+              onChange={(e) => setUseOverride(e.target.checked)}
+              className="h-4 w-4 rounded accent-[var(--accent)]"
+            />
+            <span>{t.costs.headcountOverride}</span>
+          </label>
+          {!useOverride ? (
+            <p className="text-[11px] text-[var(--muted)]">
+              {tr(t.costs.useProjectHeadcount, { count: projectHeadcountTotal })}
+            </p>
+          ) : (
+            <div className="grid grid-cols-3 gap-2">
+              {ageGroups.map((ag) => (
+                <Input
+                  key={ag.id}
+                  name={`hc_${ag.id}`}
+                  type="number"
+                  min={0}
+                  label={ag.name}
+                  defaultValue={offer.headcountOverride?.[ag.id] ?? ag.plannedCount}
+                  className="bg-[var(--surface)]"
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Textarea
+            name="pros"
+            rows={2}
+            label={t.costs.pros}
+            defaultValue={offer.pros.join("\n")}
+          />
+          <Textarea
+            name="cons"
+            rows={2}
+            label={t.costs.cons}
+            defaultValue={offer.cons.join("\n")}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Input
+            name="contactName"
+            label={t.costs.contactName}
+            defaultValue={offer.contact.name}
+          />
+          <Input name="phone" label={t.costs.phone} defaultValue={offer.contact.phone} />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Input
+            name="email"
+            type="email"
+            label={t.costs.email}
+            defaultValue={offer.contact.email}
+          />
+          <Input
+            name="website"
+            label={t.costs.website}
+            defaultValue={offer.contact.website}
+          />
+        </div>
+        <Textarea name="notes" rows={2} label={t.common.notes} defaultValue={offer.notes} />
+
+        <div className="flex items-center justify-between pt-2 hairline-t">
+          <button
+            type="button"
+            onClick={async () => {
+              if (confirm(t.common.confirmDelete)) {
+                await deleteOfferAction(projectId, offer.categoryId, offer.id);
+              }
+            }}
+            className="text-xs font-medium text-[var(--danger)] inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            <span>{t.common.delete}</span>
+          </button>
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit">{t.common.save}</Button>
+          </div>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
+export function OfferItemsAndPaymentsClient({
+  projectId,
+  offer,
+  items,
+  itemAmounts,
+  payments,
+  categories,
+  ageGroups,
+  headcount,
+  locale,
+  t,
+}: {
+  projectId: string;
+  offer: {
+    id: string;
+    categoryId: string;
+    status: OfferStatus;
+    isSelected: boolean;
+    contact: Contact;
+  };
+  items: CostItem[];
+  itemAmounts: Record<string, { amountCents: number; counted: boolean }>;
+  payments: {
+    id: string;
+    label: string;
+    amountCents: number;
+    dueDate: string | null;
+    paidAt: string | null;
+  }[];
+  categories: CategoryOption[];
+  ageGroups: AgeGroup[];
+  headcount: Headcount;
+  locale: Locale;
+  t: Dictionary;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [payOpen, setPayOpen] = useState(false);
+  const catName = new Map(categories.map((c) => [c.id, c.name]));
+  const totalGuests = Object.values(headcount).reduce((a, b) => a + b, 0);
+
+  const describeFormula = (item: CostItem): string => {
+    switch (item.type) {
+      case "flat":
+        return t.costs.itemTypes.flat;
+      case "per_person":
+        if (item.groupPrices) {
+          return ageGroups
+            .map(
+              (ag) =>
+                `${ag.name}: ${headcount[ag.id] ?? 0} × ${formatMoney(
+                  item.groupPrices?.[ag.id] ?? item.amountCents,
+                  locale,
+                )}`,
+            )
+            .join(" · ");
+        }
+        return `${formatMoney(item.amountCents, locale)} × ${totalGuests}`;
+      case "per_hour":
+        return `${formatMoney(item.amountCents, locale)}/h × ${item.quantity} h`;
+      case "per_unit":
+        return `${formatMoney(item.amountCents, locale)} × ${item.quantity}`;
+      case "percentage":
+        return `+${item.percent}%`;
+      case "discount":
+        return item.percent > 0 ? `−${item.percent}%` : t.costs.itemTypes.discount;
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Budget selection button */}
+      {offer.status !== "rejected" ? (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            size="sm"
+            variant={offer.isSelected || offer.status === "booked" ? "primary" : "secondary"}
+            disabled={pending || offer.status === "booked"}
+            onClick={() =>
+              startTransition(() =>
+                selectOfferAction(projectId, offer.id, !offer.isSelected),
+              )
+            }
+          >
+            {offer.isSelected || offer.status === "booked" ? (
+              <Check className="h-4 w-4" />
+            ) : null}
+            <span>
+              {offer.isSelected || offer.status === "booked"
+                ? t.costs.selectedForBudget
+                : t.costs.selectForBudget}
+            </span>
+          </Button>
+        </div>
+      ) : null}
+
+      {/* Cost Items card */}
+      <Card className="p-5 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">{t.costs.itemsTitle}</h2>
+          <CostItemFormSheet
+            projectId={projectId}
+            offerId={offer.id}
+            defaultCategoryId={offer.categoryId}
+            categories={categories}
+            ageGroups={ageGroups}
+            t={t}
+            trigger={
+              <Button size="sm">
+                <Plus className="h-4 w-4" />
+                <span>{t.costs.addItem}</span>
+              </Button>
+            }
+          />
+        </div>
+
+        {items.length === 0 ? (
+          <p className="text-sm text-[var(--muted)] py-4 text-center">
+            {t.costs.noItemsYet}
+          </p>
+        ) : (
+          <div className="divide-y divide-[var(--separator)]">
+            {items.map((item) => {
+              const res = itemAmounts[item.id] ?? { amountCents: 0, counted: true };
+              return (
+                <div
+                  key={item.id}
+                  className={`py-3 flex items-center justify-between gap-3 ${
+                    !res.counted ? "opacity-50" : ""
+                  }`}
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium">{item.label}</span>
+                      <Badge>{catName.get(item.categoryId) ?? ""}</Badge>
+                      {item.isOptional ? (
+                        <Badge tone="accent">{t.common.optional}</Badge>
+                      ) : null}
+                    </div>
+                    <p className="text-xs text-[var(--muted)] tabular">
+                      {describeFormula(item)}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {item.isOptional ? (
+                      <input
+                        type="checkbox"
+                        checked={item.isEnabled}
+                        aria-label={`Toggle ${item.label}`}
+                        disabled={pending}
+                        onChange={(e) =>
+                          startTransition(() =>
+                            toggleCostItemEnabledAction(
+                              projectId,
+                              item.id,
+                              e.target.checked,
+                            ),
+                          )
+                        }
+                        className="h-4 w-4 rounded accent-[var(--accent)] cursor-pointer"
+                      />
+                    ) : null}
+
+                    <span
+                      className={`text-sm font-semibold tabular min-w-24 text-right ${
+                        res.amountCents < 0 ? "text-[var(--ok)]" : ""
+                      }`}
+                    >
+                      {formatMoney(res.amountCents, locale)}
+                    </span>
+
+                    <CostItemFormSheet
+                      projectId={projectId}
+                      offerId={offer.id}
+                      defaultCategoryId={offer.categoryId}
+                      categories={categories}
+                      ageGroups={ageGroups}
+                      existing={item}
+                      t={t}
+                      trigger={
+                        <button
+                          type="button"
+                          aria-label={t.common.edit}
+                          className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+                      }
+                    />
+
+                    <button
+                      type="button"
+                      aria-label={t.common.delete}
+                      disabled={pending}
+                      onClick={() =>
+                        startTransition(() => deleteCostItemAction(projectId, item.id))
+                      }
+                      className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
+      {/* Contact card if present */}
+      {(offer.contact.name ||
+        offer.contact.phone ||
+        offer.contact.email ||
+        offer.contact.website) && (
+        <Card className="p-5 space-y-2">
+          <h2 className="text-base font-semibold">{t.costs.contactSection}</h2>
+          <div className="flex flex-wrap gap-4 text-sm">
+            {offer.contact.name ? <span>{offer.contact.name}</span> : null}
+            {offer.contact.phone ? (
+              <a
+                href={`tel:${offer.contact.phone}`}
+                className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline"
+              >
+                <Phone className="h-3.5 w-3.5" />
+                {offer.contact.phone}
+              </a>
+            ) : null}
+            {offer.contact.email ? (
+              <a
+                href={`mailto:${offer.contact.email}`}
+                className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline"
+              >
+                <Mail className="h-3.5 w-3.5" />
+                {offer.contact.email}
+              </a>
+            ) : null}
+          </div>
+        </Card>
+      )}
+
+      {/* Payments card (unlocked when booked) */}
+      <Card className="p-5 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold">{t.costs.paymentsTitle}</h2>
+          {offer.status === "booked" ? (
+            <Sheet
+              open={payOpen}
+              onOpenChange={setPayOpen}
+              title={t.costs.addPayment}
+              trigger={
+                <Button variant="secondary" size="sm">
+                  <Plus className="h-4 w-4" />
+                  <span>{t.costs.addPayment}</span>
+                </Button>
+              }
+            >
+              <form
+                action={async (fd) => {
+                  await createPaymentAction(projectId, offer.id, fd);
+                  setPayOpen(false);
+                }}
+                className="space-y-4"
+              >
+                <Input name="label" label={t.costs.paymentLabel} required autoFocus />
+                <div className="grid grid-cols-2 gap-3">
+                  <Input
+                    name="amount"
+                    inputMode="decimal"
+                    label={t.costs.paymentAmount}
+                    required
+                  />
+                  <Input name="dueDate" type="date" label={t.costs.dueDate} />
+                </div>
+                <label className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="paidNow"
+                    className="h-4 w-4 rounded accent-[var(--accent)]"
+                  />
+                  <span>{t.costs.markPaid}</span>
+                </label>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setPayOpen(false)}
+                  >
+                    {t.common.cancel}
+                  </Button>
+                  <Button type="submit">{t.common.save}</Button>
+                </div>
+              </form>
+            </Sheet>
+          ) : null}
+        </div>
+
+        {offer.status !== "booked" ? (
+          <p className="text-xs text-[var(--muted)]">{t.costs.paymentsBookedOnly}</p>
+        ) : payments.length === 0 ? (
+          <p className="text-xs text-[var(--muted)]">—</p>
+        ) : (
+          <div className="divide-y divide-[var(--separator)]">
+            {payments.map((p) => (
+              <div key={p.id} className="py-2.5 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium">{p.label}</p>
+                  <p className="text-xs text-[var(--muted)]">
+                    {p.paidAt
+                      ? tr(t.costs.paidOn, { date: p.paidAt })
+                      : p.dueDate ?? "—"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold tabular">
+                    {formatMoney(p.amountCents, locale)}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={p.paidAt ? "secondary" : "primary"}
+                    disabled={pending}
+                    onClick={() =>
+                      startTransition(() =>
+                        togglePaymentPaidAction(projectId, p.id, !p.paidAt),
+                      )
+                    }
+                  >
+                    {p.paidAt ? t.costs.markOpen : t.costs.markPaid}
+                  </Button>
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => startTransition(() => deletePaymentAction(projectId, p.id))}
+                    className="p-1.5 text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

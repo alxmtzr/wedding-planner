@@ -1,0 +1,20 @@
+services:
+  wedding-planner:
+    build: .
+    image: wedding-planner:latest
+    container_name: wedding-planner
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8100}:3000"
+    environment:
+      DATABASE_PATH: /data/wedding.db
+      TZ: "${TZ:-Europe/Berlin}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

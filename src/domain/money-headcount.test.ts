@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { formatMoney, parseMoney, roundCents, sumCents } from "./money";
+import { resolveHeadcount, totalHeadcount } from "./headcount";
+import type { AgeGroup } from "./types";
+
+describe("money", () => {
+  it("rounds half away from zero", () => {
+    expect(roundCents(1.5)).toBe(2);
+    expect(roundCents(-1.5)).toBe(-2);
+    expect(roundCents(1.49)).toBe(1);
+    expect(roundCents(-0.4)).toBe(0);
+    expect(Object.is(roundCents(-0.4), -0)).toBe(false);
+  });
+
+  it("sums cents", () => {
+    expect(sumCents([100, 250, -50])).toBe(300);
+    expect(sumCents([])).toBe(0);
+  });
+
+  it.each([
+    ["85", 8500],
+    ["85,50", 8550],
+    ["1.234,56", 123456],
+    ["1,234.56", 123456],
+    ["1234.5", 123450],
+    ["1.234", 123400],
+    ["3.000 €", 300000],
+    ["-20", -2000],
+    ["0,005", 1],
+  ])("parses %s", (input, expected) => {
+    expect(parseMoney(input)).toBe(expected);
+  });
+
+  it.each(["", "abc", "1,2,3", "12a"])("rejects %s", (input) => {
+    expect(parseMoney(input)).toBeNull();
+  });
+
+  it("formats in German and English", () => {
+    expect(formatMoney(123456, "de").replace(/\s/g, " ")).toBe("1.234,56 €");
+    expect(formatMoney(123456, "en")).toBe("€1,234.56");
+    expect(formatMoney(123456, "de", false).replace(/\s/g, " ")).toBe("1.235 €");
+  });
+});
+
+const groups: AgeGroup[] = [
+  { id: "baby", name: "Baby", sortOrder: 0, plannedCount: 2 },
+  { id: "child", name: "Kind", sortOrder: 1, plannedCount: 10 },
+  { id: "adult", name: "Erwachsener", sortOrder: 2, plannedCount: 80 },
+];
+
+describe("resolveHeadcount", () => {
+  it("uses planned counts in planned mode", () => {
+    expect(resolveHeadcount({ mode: "planned", ageGroups: groups, guests: [] })).toEqual({
+      baby: 2,
+      child: 10,
+      adult: 80,
+    });
+  });
+
+  it("clamps negative planned counts to zero", () => {
+    const hc = resolveHeadcount({
+      mode: "planned",
+      ageGroups: [{ ...groups[0], plannedCount: -3 }],
+      guests: [],
+    });
+    expect(hc).toEqual({ baby: 0 });
+  });
+
+  it("counts confirmed and pending guests but not declined ones", () => {
+    const hc = resolveHeadcount({
+      mode: "guest_list",
+      ageGroups: groups,
+      guests: [
+        { ageGroupId: "adult", rsvp: "yes" },
+        { ageGroupId: "adult", rsvp: "pending" },
+        { ageGroupId: "adult", rsvp: "no" },
+        { ageGroupId: "child", rsvp: "yes" },
+        { ageGroupId: "unknown-group", rsvp: "yes" },
+      ],
+    });
+    expect(hc).toEqual({ baby: 0, child: 1, adult: 2 });
+  });
+
+  it("applies per-offer overrides for single groups", () => {
+    const hc = resolveHeadcount({
+      mode: "planned",
+      ageGroups: groups,
+      guests: [],
+      offerOverride: { adult: 100, unknown: 5, child: -1 },
+    });
+    expect(hc).toEqual({ baby: 2, child: 10, adult: 100 });
+  });
+
+  it("sums the total", () => {
+    expect(totalHeadcount({ a: 2, b: 3 })).toBe(5);
+    expect(totalHeadcount({})).toBe(0);
+  });
+});

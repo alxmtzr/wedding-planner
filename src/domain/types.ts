@@ -1,0 +1,63 @@
+/**
+ * Core domain types shared by the pure business logic.
+ * All monetary values are integer cents to avoid floating point errors.
+ */
+
+export type Id = string;
+export type Cents = number;
+/** ISO calendar date, e.g. "2027-06-12". */
+export type IsoDate = string;
+
+export type Rsvp = "yes" | "no" | "pending";
+export type Meal = "unknown" | "regular" | "vegetarian" | "vegan";
+export type Side = "bride" | "groom" | "both";
+export type Circle = "family" | "friends" | "colleagues" | "other";
+
+export type HeadcountMode = "planned" | "guest_list";
+
+export type OfferStatus = "requested" | "quoted" | "visited" | "booked" | "rejected";
+
+export type CostItemType =
+  | "flat"
+  | "per_person"
+  | "per_hour"
+  | "per_unit"
+  | "percentage"
+  | "discount";
+
+/** Item types whose value does not depend on other items. */
+export const BASE_ITEM_TYPES: readonly CostItemType[] = ["flat", "per_person", "per_hour", "per_unit"];
+
+export interface AgeGroup {
+  id: Id;
+  name: string;
+  sortOrder: number;
+  plannedCount: number;
+}
+
+/** Number of guests per age group id. */
+export type Headcount = Record<Id, number>;
+
+export interface CostItem {
+  id: Id;
+  categoryId: Id;
+  label: string;
+  type: CostItemType;
+  /**
+   * Meaning depends on the type:
+   * flat = total, per_person = unit price, per_hour = hourly rate,
+   * per_unit = unit price, discount = fixed reduction (positive number).
+   */
+  amountCents: Cents;
+  /** Hours (per_hour) or units (per_unit). May be fractional. */
+  quantity: number;
+  /** Percent value for percentage items and percentage discounts, e.g. 10 = 10 %. */
+  percent: number;
+  /** Categories whose base items form the percentage base. Empty = all base items. */
+  percentBaseCategoryIds: Id[];
+  /** Optional per-age-group prices for per_person items (overrides the unit price). */
+  groupPrices: Record<Id, Cents> | null;
+  isOptional: boolean;
+  /** Only relevant for optional items: whether the item counts towards the total. */
+  isEnabled: boolean;
+}
