@@ -42,8 +42,8 @@ export function SectionHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3.5 mb-6 min-w-0">
-      <div className="min-w-0 flex-1 basis-56">
+    <div className="flex flex-wrap items-center justify-between gap-3 mb-5 min-w-0">
+      <div className={cn("min-w-0 flex-1", subtitle ? "basis-56" : "basis-32")}>
         <div className="flex items-center gap-2 min-w-0">
           <h1 className="text-[28px] sm:text-[34px] font-semibold tracking-[-0.026em] leading-[1.12] break-words min-w-0">
             {title}

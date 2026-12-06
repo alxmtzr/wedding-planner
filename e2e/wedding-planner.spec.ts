@@ -203,7 +203,9 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
     );
     await page.mouse.up();
   }
-  await expect(page.getByText("2 · 1 Zugesagt, 1 Offen")).toBeVisible();
+  const familieSection = page.locator("section", { hasText: "Familie Sam" });
+  await expect(familieSection.getByText("Ben Weber")).toBeVisible();
+  await expect(familieSection.getByText("Anna Müller")).toBeVisible();
 
   const guestsShot = shotPath("guests-desktop.png");
   if (guestsShot) {
