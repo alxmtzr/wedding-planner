@@ -60,4 +60,8 @@ export interface CostItem {
   isOptional: boolean;
   /** Only relevant for optional items: whether the item counts towards the total. */
   isEnabled: boolean;
+  /** True when entered inside a venue as an external add-on cost (e.g. external caterer/decor). */
+  isExternal?: boolean;
+  /** Optional external vendor or note label for external add-on items. */
+  vendorOrigin?: string;
 }

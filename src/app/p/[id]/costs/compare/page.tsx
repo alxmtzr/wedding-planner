@@ -35,11 +35,18 @@ export default async function CompareOffersPage({
   const comparedIds = new Set(compared.map((co) => co.offer.id));
 
   // Suggested external fallback costs per category:
-  // 1. Sum of active offers outside the compared set (e.g. selected Caterer, DJ, Photo booth)
+  // 1. Sum of active GENERAL offers outside the compared set (venueOfferIds.length === 0)
+  //    (Venue-scoped external offers are already merged directly into their assigned Venue's package!)
   // 2. Otherwise fall back to the category's configured budget (if set).
   const defaultExternalCosts: Record<string, number> = {};
   for (const co of snap.offers) {
-    if (comparedIds.has(co.offer.id) || !isActiveOffer(co.offer)) continue;
+    if (
+      comparedIds.has(co.offer.id) ||
+      !isActiveOffer(co.offer) ||
+      co.offer.venueOfferIds.length > 0
+    ) {
+      continue;
+    }
     for (const [catId, cents] of Object.entries(co.totals.byCategory)) {
       if (cents > 0) {
         defaultExternalCosts[catId] = (defaultExternalCosts[catId] ?? 0) + cents;
@@ -70,17 +77,23 @@ export default async function CompareOffersPage({
       ) : (
         <CompareClient
           projectId={id}
-          offers={compared.map((co) => ({
-            id: co.offer.id,
-            vendorName: co.offer.vendorName,
-            status: co.offer.status,
-            isSelected: co.offer.isSelected,
-            rating: co.offer.rating,
-            capacity: co.offer.capacity,
-            pros: co.offer.pros,
-            cons: co.offer.cons,
-            totals: co.totals,
-          }))}
+          offers={compared.map((co) => {
+            const pkg =
+              co.offer.categoryId === snap.venueCategoryId
+                ? snap.venuePackages[co.offer.id]
+                : undefined;
+            return {
+              id: co.offer.id,
+              vendorName: co.offer.vendorName,
+              status: co.offer.status,
+              isSelected: co.offer.isSelected,
+              rating: co.offer.rating,
+              capacity: co.offer.capacity,
+              pros: co.offer.pros,
+              cons: co.offer.cons,
+              totals: pkg ? pkg.mergedTotals : co.totals,
+            };
+          })}
           categories={snap.categories.map((c) => ({ id: c.id, name: c.name }))}
           defaultExternalCosts={defaultExternalCosts}
           locale={locale}

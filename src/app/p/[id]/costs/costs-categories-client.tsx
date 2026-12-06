@@ -16,6 +16,7 @@ export interface CategoryRowView {
   name: string;
   icon: string;
   offerCount: number;
+  venueCount: number;
   subtitle: string;
   plannedCents: number;
   budgetCents: number | null;
@@ -71,13 +72,18 @@ export function CostsCategoriesClient({
                     <CategoryIcon icon={cat.icon} className="h-4.5 w-4.5" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                       <span className="text-sm font-semibold tracking-tight truncate">
                         {cat.name}
                       </span>
                       {cat.offerCount > 0 ? (
                         <Badge tone="accent" className="shrink-0">
                           {tr(t.costs.offersCount, { count: cat.offerCount })}
+                        </Badge>
+                      ) : null}
+                      {cat.venueCount > 0 ? (
+                        <Badge className="shrink-0">
+                          {tr(t.costs.inLocationsCount, { count: cat.venueCount })}
                         </Badge>
                       ) : null}
                     </div>

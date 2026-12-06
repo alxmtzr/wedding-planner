@@ -38,10 +38,13 @@ export default async function TasksPage({
     title: tk.title,
     notes: tk.notes,
     effectiveDue: resolveTaskDueDate(tk, project.weddingDate),
+    assigneeId: tk.assigneeId,
     assigneeName: tk.assigneeId ? (userNameById.get(tk.assigneeId) ?? null) : null,
     done: Boolean(tk.doneAt),
     bucket: taskBucket(tk, project.weddingDate, today),
   }));
+
+  const userOptions = users.map((u) => ({ id: u.id, displayName: u.displayName }));
 
   return (
     <div className="space-y-5 min-w-0">
@@ -51,7 +54,7 @@ export default async function TasksPage({
         info={
           <InfoPopover
             title={t.help.relativeTaskDueTitle}
-            text={`${t.help.dragReorderHint}. ${t.help.relativeTaskDue}`}
+            text={`${t.help.dragReorderHint}. ${t.help.swipeDeleteHint}. ${t.help.relativeTaskDue}`}
           />
         }
         action={
@@ -62,16 +65,12 @@ export default async function TasksPage({
                 <span className="hidden sm:inline">{t.tasks.applyTemplate}</span>
               </Button>
             </form>
-            <NewTaskSheet
-              projectId={id}
-              users={users.map((u) => ({ id: u.id, displayName: u.displayName }))}
-              t={t}
-            />
+            <NewTaskSheet projectId={id} users={userOptions} t={t} />
           </div>
         }
       />
 
-      <TasksClient projectId={id} tasks={views} t={t} />
+      <TasksClient projectId={id} tasks={views} users={userOptions} t={t} />
     </div>
   );
 }

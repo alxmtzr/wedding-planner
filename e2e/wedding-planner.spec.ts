@@ -76,13 +76,12 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await expect(page.getByText(/Geplant summiert alle favorisierten/)).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // 4. Navigate to Costs -> Location -> add two offers
+  // 4. Navigate to Costs -> Location-centric hub -> add two Locations
   await page.click('a:has-text("Kosten")');
   await expect(page).toHaveURL(/\/costs$/);
-  await page.click('a:has-text("Location")');
 
-  // Offer 1: Schloss Seeblick
-  await page.locator('button:has-text("Angebot hinzufügen")').first().click();
+  // Location 1: Schloss Seeblick (created directly from the Locations hub!)
+  await page.locator('button:has-text("Location hinzufügen")').first().click();
   await page.fill('input[name="vendorName"]', "Schloss Seeblick");
   await page.selectOption('select[name="status"]', "visited");
   await page.selectOption('select[name="rating"]', "5");
@@ -150,10 +149,10 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
     await page.screenshot({ path: offerShot, fullPage: true });
   }
 
-  // Back to Location category and add Offer 2: Gutshof Sonnental
-  await page.click('a:has-text("Location")');
-  const categoryUrl = page.url();
-  await page.locator('button:has-text("Angebot hinzufügen")').first().click();
+  // Back to Costs hub and add Location 2: Gutshof Sonnental
+  await page.click('a:has-text("Kosten & Locations")');
+  await expect(page).toHaveURL(/\/costs$/);
+  await page.locator('button:has-text("Location hinzufügen")').first().click();
   await page.fill('input[name="vendorName"]', "Gutshof Sonnental");
   await page.selectOption('select[name="status"]', "quoted");
   await page.selectOption('select[name="rating"]', "4");
@@ -163,6 +162,7 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await page.fill('input[name="label"]', "Scheunenmiete");
   await page.fill('input[name="amount"]', "2400");
   await page.click('button[type="submit"]:has-text("Speichern")');
+  await expect(page.locator(".sheet-content")).toBeHidden();
 
   await page.click('button:has-text("Position hinzufügen")');
   await page.fill('input[name="label"]', "Hof-Buffet");
@@ -170,14 +170,41 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await page.selectOption('select[name="categoryId"]', { label: "Catering & Essen" });
   await page.fill('input[name="amount"]', "95");
   await page.click('button[type="submit"]:has-text("Speichern")');
+  await expect(page.locator(".sheet-content")).toBeHidden();
 
-  // 5. Compare both venues side by side
-  await page.click('a:has-text("Location")');
-  await page.click('a:has-text("Angebote vergleichen")');
+  // Add external Decor cost specifically to Gutshof Sonnental!
+  await page.click('button:has-text("Externe Kosten hinzufügen")');
+  await page.fill('input[name="label"]', "Deko & Traubogen extern");
+  await page.fill('input[name="vendorOrigin"]', "Deko-Verleih");
+  await page.selectOption('select[name="categoryId"]', { label: "Floristik & Deko" });
+  await page.fill('input[name="amount"]', "850");
+  await page.click('button[type="submit"]:has-text("Speichern")');
+  await expect(page.locator(".sheet-content")).toBeHidden();
+  await expect(page.getByText("+ Externe Kosten: 850,00 €")).toBeVisible();
+
+  // Verify Catering & Essen category page automatically displays items entered inside Locations!
+  await page.click('a:has-text("Kosten & Locations")');
+  await page.click('a:has-text("Catering & Essen")');
+  const categoryUrl = page.url();
+  await expect(page.getByText("Aus euren Locations (Catering & Essen)")).toBeVisible();
+  await expect(page.getByText("Menü & Getränke")).toBeVisible();
+  await expect(page.getByText("Hof-Buffet")).toBeVisible();
+
+  // Also grab Location category URL for mobile viewport check
+  await page.click('a:has-text("Kosten & Locations")');
+  const locationCategoryLink = await page
+    .locator('a[href*="/costs/"]', { hasText: "Location" })
+    .first()
+    .getAttribute("href");
+  const locCatUrl = locationCategoryLink ?? categoryUrl;
+
+  // 5. Compare both venues side by side directly from Costs hub (includes Gutshof's external Decor!)
+  await page.click('a:has-text("Locations vergleichen")');
   await expect(page).toHaveURL(/\/costs\/compare/);
   const compareUrl = page.url();
   await expect(page.getByText("Schloss Seeblick")).toBeVisible();
   await expect(page.getByText("Gutshof Sonnental")).toBeVisible();
+  await expect(page.getByText(/Extern \(Deko-Verleih\): Deko & Traubogen extern/)).toBeVisible();
   await expect(page.getByText("Günstigstes")).toBeVisible();
   await expect(page.getByText("Nicht enthalten").first()).toBeVisible();
 
@@ -272,6 +299,42 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await page.locator('input[type="checkbox"]').first().click();
   await expect(page.getByText("Erledigt (1)")).toBeVisible();
 
+  // Test Task Filters (Search + Status Pill) & Swipe-Left-to-Delete on Todo list!
+  await page.click('button:has-text("Aufgabe hinzufügen")');
+  await page.fill('input[name="title"]', "Probe-Deko abholen");
+  await page.click('button[type="submit"]:has-text("Speichern")');
+  await expect(page.locator(".sheet-content")).toBeHidden();
+  await expect(page.getByText("Probe-Deko abholen")).toBeVisible();
+
+  await page.getByTestId("tasks-search-input").fill("Probe-Deko");
+  await expect(page.getByText("Probe-Deko abholen")).toBeVisible();
+
+  // Swipe left on "Probe-Deko abholen" to reveal red iOS delete button, then tap it!
+  const taskSwipeRow = page
+    .locator('[data-swipe-row="true"]', { hasText: "Probe-Deko abholen" })
+    .first();
+  await taskSwipeRow.evaluate((el) => {
+    const inner = el.lastElementChild as HTMLElement;
+    const mk = (x: number) =>
+      new Touch({
+        identifier: 7,
+        target: inner,
+        clientX: x,
+        clientY: 20,
+        pageX: x,
+        pageY: 20,
+      });
+    inner.dispatchEvent(new TouchEvent("touchstart", { touches: [mk(240)], bubbles: true }));
+    inner.dispatchEvent(
+      new TouchEvent("touchmove", { touches: [mk(140)], bubbles: true, cancelable: true }),
+    );
+    inner.dispatchEvent(new TouchEvent("touchend", { touches: [], bubbles: true }));
+  });
+  await expect(taskSwipeRow).toHaveAttribute("data-swipe-open", "true");
+  await taskSwipeRow.getByTestId("swipe-delete-action").click();
+  await expect(page.getByText("Probe-Deko abholen")).toHaveCount(0);
+  await page.click('button:has-text("Filter zurücksetzen")');
+
   // 8. Language switch check on Dashboard
   await page.goto(projectUrl);
   await expect(page.getByText("Letzte Änderungen")).toBeVisible();
@@ -294,7 +357,8 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   const routesToVerify = [
     { label: "Dashboard", url: projectUrl },
     { label: "Costs", url: `${projectUrl}/costs` },
-    { label: "Category", url: categoryUrl },
+    { label: "Location Category", url: locCatUrl },
+    { label: "Catering Category", url: categoryUrl },
     { label: "Offer Calculator", url: firstOfferUrl },
     { label: "Comparison", url: compareUrl },
     { label: "Guests", url: `${projectUrl}/guests` },
@@ -311,7 +375,7 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
     }
 
     // Verify (i) popover stays strictly within viewport bounds on narrow mobile screens
-    await page.goto(categoryUrl);
+    await page.goto(locCatUrl);
     await page.getByRole("button", { name: 'Was macht „Für Budget auswählen“?' }).first().click();
     const popBox = await page.locator(".popover-content").first().boundingBox();
     expect(popBox).not.toBeNull();

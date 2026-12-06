@@ -12,6 +12,8 @@ export interface BudgetOffer {
   categoryId: Id;
   status: OfferStatus;
   isSelected: boolean;
+  /** Optional list of venue offer IDs this external offer is scoped to (empty = general). */
+  venueOfferIds?: readonly Id[];
   /** Totals per item category, from computeOffer(). */
   byCategory: Record<Id, Cents>;
 }
@@ -90,8 +92,22 @@ export function computeBudget(
   const offerBookedTotal: Record<Id, Cents> = {};
   const offerPaidTotal: Record<Id, Cents> = {};
 
+  const activeOfferIds = new Set(
+    offers.filter((o) => isActiveOffer(o)).map((o) => o.id),
+  );
+
   for (const offer of offers) {
     if (!isActiveOffer(offer)) continue;
+    // If an unbooked offer is scoped to specific venue(s), count it in planned budget
+    // only when at least one of its linked venues is currently active in the budget.
+    if (
+      offer.status !== "booked" &&
+      offer.venueOfferIds &&
+      offer.venueOfferIds.length > 0 &&
+      !offer.venueOfferIds.some((vid) => activeOfferIds.has(vid))
+    ) {
+      continue;
+    }
     let thisOfferSum = 0;
     for (const [categoryId, amount] of Object.entries(offer.byCategory)) {
       planned[categoryId] = (planned[categoryId] ?? 0) + amount;
