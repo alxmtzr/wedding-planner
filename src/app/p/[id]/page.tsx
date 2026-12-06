@@ -49,6 +49,12 @@ export default async function ProjectDashboardPage({
         ? "var(--warn)"
         : "var(--accent)";
 
+  const totalInvited =
+    guestSummary.rsvp.yes + guestSummary.rsvp.pending + guestSummary.rsvp.no;
+  const yesPct = totalInvited > 0 ? (guestSummary.rsvp.yes / totalInvited) * 100 : 0;
+  const pendingPct =
+    totalInvited > 0 ? (guestSummary.rsvp.pending / totalInvited) * 100 : 0;
+
   const catNameById = new Map(snap.categories.map((c) => [c.id, c.name]));
 
   return (
@@ -61,22 +67,24 @@ export default async function ProjectDashboardPage({
         }
       />
 
-      {/* Top KPI Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
+      {/* Top Bento KPI Cards */}
+      <div className="stagger-children grid gap-4 md:grid-cols-3">
         {/* Countdown Card */}
         <Link href={`/p/${id}/settings`} className="block min-w-0">
           <Card interactive className="p-5 h-full flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between text-xs font-medium text-[var(--muted)]">
               <span>{t.dashboard.countdownTitle}</span>
-              <Calendar className="h-4 w-4 text-[var(--accent)] shrink-0" />
+              <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
+                <Calendar className="h-3.5 w-3.5" />
+              </span>
             </div>
             <div>
               {snap.countdownDays !== null ? (
                 <>
-                  <p className="text-4xl font-semibold tracking-tight tabular">
+                  <p className="text-[42px] leading-none font-semibold tracking-[-0.03em] tabular">
                     {Math.max(0, snap.countdownDays)}
                   </p>
-                  <p className="text-xs text-[var(--muted)] mt-1">
+                  <p className="text-xs text-[var(--muted)] mt-1.5">
                     {snap.countdownDays === 0
                       ? t.projects.todayWedding
                       : t.dashboard.daysRemaining}
@@ -87,8 +95,8 @@ export default async function ProjectDashboardPage({
               )}
             </div>
             {project.venueCity ? (
-              <p className="text-xs text-[var(--muted)] inline-flex items-center gap-1 truncate">
-                <MapPin className="h-3.5 w-3.5 shrink-0" />
+              <p className="text-xs text-[var(--muted)] inline-flex items-center gap-1.5 truncate">
+                <MapPin className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
                 <span className="truncate">{project.venueCity}</span>
               </p>
             ) : (
@@ -110,7 +118,7 @@ export default async function ProjectDashboardPage({
               />
             </div>
             <Link href={`/p/${id}/costs`} className="block space-y-2 min-w-0">
-              <p className="text-2xl font-semibold tabular truncate">
+              <p className="text-[26px] leading-tight font-semibold tracking-[-0.024em] tabular truncate">
                 {formatMoney(budget.plannedCents, locale, false)}
               </p>
               <div className="text-xs text-[var(--muted)] space-y-0.5 tabular">
@@ -141,7 +149,7 @@ export default async function ProjectDashboardPage({
           {budget.totalBudgetCents && budget.totalBudgetCents > 0 ? (
             <Link
               href={`/p/${id}/costs`}
-              className="relative shrink-0 h-20 w-20 sm:h-22 sm:w-22 flex items-center justify-center"
+              className="relative shrink-0 h-21 w-21 sm:h-23 sm:w-23 flex items-center justify-center"
             >
               <svg className="h-full w-full -rotate-90" viewBox="0 0 88 88">
                 <circle
@@ -150,7 +158,7 @@ export default async function ProjectDashboardPage({
                   r="36"
                   fill="none"
                   stroke="var(--surface-subtle)"
-                  strokeWidth="8"
+                  strokeWidth="8.5"
                 />
                 <circle
                   cx="44"
@@ -158,11 +166,11 @@ export default async function ProjectDashboardPage({
                   r="36"
                   fill="none"
                   stroke={ringStroke}
-                  strokeWidth="8"
+                  strokeWidth="8.5"
                   strokeLinecap="round"
                   strokeDasharray={ringCircumference}
                   strokeDashoffset={ringOffset}
-                  style={{ transition: "stroke-dashoffset 600ms var(--ease-spring)" }}
+                  style={{ transition: "stroke-dashoffset 700ms var(--ease-spring)" }}
                 />
               </svg>
               <span className="absolute text-xs font-semibold tabular">
@@ -184,17 +192,33 @@ export default async function ProjectDashboardPage({
                 text={t.help.headcountBasis}
               />
             </div>
-            <Users className="h-4 w-4 text-[var(--accent)] shrink-0" />
+            <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
+              <Users className="h-3.5 w-3.5" />
+            </span>
           </div>
           <Link href={`/p/${id}/guests`} className="block space-y-3">
             <div>
-              <p className="text-3xl font-semibold tabular">{guestSummary.expected}</p>
-              <p className="text-xs text-[var(--muted)] mt-0.5">
+              <p className="text-[34px] leading-none font-semibold tracking-[-0.025em] tabular">
+                {guestSummary.expected}
+              </p>
+              <p className="text-xs text-[var(--muted)] mt-1.5">
                 {guestSummary.rsvp.yes} {t.dashboard.confirmed} ·{" "}
                 {guestSummary.rsvp.pending} {t.dashboard.pending} ·{" "}
                 {guestSummary.rsvp.no} {t.dashboard.declined}
               </p>
             </div>
+            {totalInvited > 0 ? (
+              <div className="h-1.5 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden flex">
+                <div
+                  className="h-full bg-[var(--ok)] transition-all duration-500"
+                  style={{ width: `${yesPct}%` }}
+                />
+                <div
+                  className="h-full bg-[var(--warn)]/75 transition-all duration-500"
+                  style={{ width: `${pendingPct}%` }}
+                />
+              </div>
+            ) : null}
             <p className="text-[11px] text-[var(--muted)] break-words">
               {tr(t.dashboard.headcountBasis, {
                 count: snap.projectHeadcountTotal,
@@ -223,15 +247,19 @@ export default async function ProjectDashboardPage({
 
       {/* Upcoming Tasks & Upcoming Payments */}
       <div className="grid gap-4 md:grid-cols-2">
-        <Card className="p-5 space-y-3">
+        <Card className="p-5 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2 min-w-0">
-              <Clock className="h-4 w-4 text-[var(--accent)] shrink-0" />
-              <h2 className="text-sm font-semibold truncate">{t.dashboard.upcomingTasks}</h2>
+            <div className="inline-flex items-center gap-2.5 min-w-0">
+              <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
+                <Clock className="h-3.5 w-3.5" />
+              </span>
+              <h2 className="text-sm font-semibold tracking-tight truncate">
+                {t.dashboard.upcomingTasks}
+              </h2>
             </div>
             <Link
               href={`/p/${id}/tasks`}
-              className="text-xs font-medium text-[var(--accent)] inline-flex items-center gap-1 hover:underline shrink-0"
+              className="pressable group text-xs font-medium text-[var(--accent)] inline-flex items-center gap-1 hover:underline shrink-0"
             >
               <span>
                 {tr(t.dashboard.openTasksCount, {
@@ -239,12 +267,12 @@ export default async function ProjectDashboardPage({
                   done: snap.doneTaskCount,
                 })}
               </span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           </div>
 
           {snap.upcomingTasks.length === 0 ? (
-            <p className="text-xs text-[var(--muted)] py-3 flex items-center gap-1.5">
+            <p className="text-xs text-[var(--muted)] py-3 flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-[var(--ok)] shrink-0" />
               <span>
                 {snap.openTaskCount === 0
@@ -258,7 +286,7 @@ export default async function ProjectDashboardPage({
                 <Link
                   key={tk.id}
                   href={`/p/${id}/tasks`}
-                  className="pressable py-2.5 flex items-center justify-between gap-2 hover:opacity-80 min-w-0"
+                  className="pressable py-2.5 px-1.5 -mx-1.5 rounded-xl flex items-center justify-between gap-2 hover:bg-[var(--surface-subtle)]/70 min-w-0"
                 >
                   <span className="text-sm truncate min-w-0">{tk.title}</span>
                   <Badge tone={tk.overdue ? "danger" : "warn"} className="shrink-0">
@@ -270,10 +298,14 @@ export default async function ProjectDashboardPage({
           )}
         </Card>
 
-        <Card className="p-5 space-y-3">
-          <div className="inline-flex items-center gap-2">
-            <CreditCard className="h-4 w-4 text-[var(--accent)] shrink-0" />
-            <h2 className="text-sm font-semibold">{t.dashboard.upcomingPayments}</h2>
+        <Card className="p-5 space-y-3.5">
+          <div className="inline-flex items-center gap-2.5">
+            <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
+              <CreditCard className="h-3.5 w-3.5" />
+            </span>
+            <h2 className="text-sm font-semibold tracking-tight">
+              {t.dashboard.upcomingPayments}
+            </h2>
           </div>
 
           {snap.upcomingPayments.length === 0 ? (
@@ -286,7 +318,7 @@ export default async function ProjectDashboardPage({
                 <Link
                   key={pm.id}
                   href={`/p/${id}/offers/${pm.offerId}`}
-                  className="pressable py-2.5 flex items-center justify-between gap-2 hover:opacity-80 min-w-0"
+                  className="pressable py-2.5 px-1.5 -mx-1.5 rounded-xl flex items-center justify-between gap-2 hover:bg-[var(--surface-subtle)]/70 min-w-0"
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium truncate">
@@ -310,10 +342,14 @@ export default async function ProjectDashboardPage({
       </div>
 
       {/* Audit Log / Recent Activity Feed */}
-      <Card className="p-5 space-y-3">
-        <div className="inline-flex items-center gap-2">
-          <History className="h-4 w-4 text-[var(--accent)] shrink-0" />
-          <h2 className="text-sm font-semibold">{t.dashboard.recentActivity}</h2>
+      <Card className="p-5 space-y-3.5">
+        <div className="inline-flex items-center gap-2.5">
+          <span className="h-7 w-7 rounded-xl bg-[var(--surface-subtle)] text-[var(--muted)] inline-flex items-center justify-center shrink-0">
+            <History className="h-3.5 w-3.5" />
+          </span>
+          <h2 className="text-sm font-semibold tracking-tight">
+            {t.dashboard.recentActivity}
+          </h2>
         </div>
 
         {snap.auditFeed.length === 0 ? (
@@ -323,7 +359,7 @@ export default async function ProjectDashboardPage({
             {snap.auditFeed.map((entry) => (
               <div
                 key={entry.id}
-                className="py-2 flex items-center justify-between gap-3 text-xs min-w-0"
+                className="py-2.5 flex items-center justify-between gap-3 text-xs min-w-0"
               >
                 <div className="min-w-0 truncate">
                   <span className="font-semibold">

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowRight,
   Check,
   Columns2,
   Plus,
@@ -85,12 +86,12 @@ export function NewOfferSheet({
           </Select>
         </div>
 
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-subtle)] px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-2 rounded-2xl glass-inset px-3.5 py-2.5">
           <label className="flex items-center gap-2.5 text-sm cursor-pointer min-w-0">
             <input
               type="checkbox"
               name="isSelected"
-              className="h-4 w-4 shrink-0 rounded accent-[var(--accent)]"
+              className="shrink-0"
             />
             <span className="truncate">{t.costs.selectForBudget}</span>
           </label>
@@ -103,13 +104,13 @@ export function NewOfferSheet({
         <button
           type="button"
           onClick={() => setMore((v) => !v)}
-          className="text-xs font-medium text-[var(--accent)] cursor-pointer"
+          className="text-xs font-medium text-[var(--accent)] cursor-pointer hover:underline"
         >
           {more ? t.common.lessDetails : t.common.moreDetails}
         </button>
 
         {more ? (
-          <div className="space-y-3 pt-1">
+          <div className="animate-expand space-y-3 pt-1">
             <Input
               name="capacity"
               type="number"
@@ -176,9 +177,9 @@ export function CategoryOffersClient({
           />
           <Link
             href={`/p/${projectId}/costs/compare?categoryId=${categoryId}&ids=${compareIds.join(",")}`}
-            className="pressable min-h-9 px-3.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-85"
+            className="pressable min-h-9 px-4 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--accent)]/16"
           >
-            <Columns2 className="h-4 w-4 shrink-0" />
+            <Columns2 className="h-3.5 w-3.5 shrink-0" />
             <span>
               {checked.length >= 2
                 ? tr(t.costs.compareSelected, { count: checked.length })
@@ -196,7 +197,7 @@ export function CategoryOffersClient({
           </div>
         </Card>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="stagger-children grid gap-4 sm:grid-cols-2">
           {offers.map((o) => {
             const active = isActiveOffer(o);
             const isChecked = checked.includes(o.id);
@@ -204,20 +205,22 @@ export function CategoryOffersClient({
               <Card
                 key={o.id}
                 interactive
-                className={`p-5 flex flex-col justify-between gap-4 ${
-                  active ? "ring-2 ring-[var(--accent)]" : ""
+                className={`p-5 sm:p-6 flex flex-col justify-between gap-4 ${
+                  active
+                    ? "ring-2 ring-[var(--accent)] shadow-[0_12px_32px_-10px_var(--accent-ring)]"
+                    : ""
                 }`}
               >
-                <div className="space-y-2 min-w-0">
+                <div className="space-y-2.5 min-w-0">
                   <div className="flex items-start justify-between gap-2 min-w-0">
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/p/${projectId}/offers/${o.id}`}
-                        className="text-lg font-semibold tracking-tight hover:text-[var(--accent)] block truncate"
+                        className="text-lg font-semibold tracking-tight hover:text-[var(--accent)] transition-colors block truncate"
                       >
                         {o.vendorName}
                       </Link>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                         <Badge
                           tone={
                             o.status === "booked"
@@ -231,7 +234,7 @@ export function CategoryOffersClient({
                         </Badge>
                         {active ? <Badge tone="accent">{t.costs.selectedBadge}</Badge> : null}
                         {o.rating ? (
-                          <span className="inline-flex items-center gap-0.5 text-xs text-[var(--warn)]">
+                          <span className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--warn)]">
                             <Star className="h-3.5 w-3.5 fill-current" />
                             {o.rating}
                           </span>
@@ -240,13 +243,13 @@ export function CategoryOffersClient({
                     </div>
 
                     {offers.length >= 2 ? (
-                      <label className="pressable inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--surface-subtle)] text-[11px] font-medium text-[var(--muted)] cursor-pointer shrink-0">
+                      <label className="pressable inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full glass-inset text-[11px] font-medium text-[var(--muted)] cursor-pointer shrink-0">
                         <input
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => toggleCompare(o.id)}
                           aria-label={`${t.help.compareCheckboxLabel} ${o.vendorName}`}
-                          className="h-3.5 w-3.5 rounded accent-[var(--accent)] cursor-pointer"
+                          className="shrink-0"
                         />
                         <span>{t.help.compareCheckboxLabel}</span>
                       </label>
@@ -254,11 +257,11 @@ export function CategoryOffersClient({
                   </div>
 
                   <div className="pt-2">
-                    <p className="text-2xl font-semibold tabular">
+                    <p className="text-[26px] leading-tight font-semibold tracking-[-0.024em] tabular">
                       {formatMoney(o.totalCents, locale)}
                     </p>
                     {o.perGuestCents !== null ? (
-                      <p className="text-xs text-[var(--muted)] tabular">
+                      <p className="text-xs text-[var(--muted)] tabular mt-0.5">
                         {formatMoney(o.perGuestCents, locale)} ·{" "}
                         {tr(t.costs.perGuest, { count: o.headcount })}
                       </p>
@@ -281,9 +284,12 @@ export function CategoryOffersClient({
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-3 hairline-t">
                   <Link
                     href={`/p/${projectId}/offers/${o.id}`}
-                    className="text-xs font-semibold text-[var(--accent)] hover:underline"
+                    className="pressable group text-xs font-semibold text-[var(--accent)] inline-flex items-center gap-1 hover:underline"
                   >
-                    {t.costs.itemsTitle} ({o.itemCount}) →
+                    <span>
+                      {t.costs.itemsTitle} ({o.itemCount})
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                   </Link>
                   {o.status !== "rejected" ? (
                     <div className="inline-flex items-center gap-1">

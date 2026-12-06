@@ -211,6 +211,7 @@ export const guests = sqliteTable(
     email: text("email").notNull().default(""),
     invitationSent: integer("invitation_sent", { mode: "boolean" }).notNull().default(false),
     notes: text("notes").notNull().default(""),
+    sortOrder: integer("sort_order").notNull().default(0),
     ...timestamps,
   },
   (t) => [index("guests_project_idx").on(t.projectId)],

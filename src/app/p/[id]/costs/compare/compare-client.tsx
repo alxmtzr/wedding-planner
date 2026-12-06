@@ -95,25 +95,29 @@ export function CompareClient({
     .join(", ");
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-w-0">
       {baseTable.uncoveredCategoryIds.length > 0 ? (
-        <Card className="p-4 space-y-3">
+        <Card className="p-4 sm:p-5 space-y-3.5">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-0.5 max-w-2xl">
+            <div className="space-y-1 max-w-2xl min-w-0">
               <p className="text-sm font-semibold inline-flex items-center gap-2">
-                <Scale className="h-4 w-4 text-[var(--accent)]" />
+                <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
+                  <Scale className="h-3.5 w-3.5" />
+                </span>
                 <span>{tr(t.costs.uncoveredNotice, { categories: uncoveredNames })}</span>
               </p>
-              <p className="text-xs text-[var(--muted)]">{t.costs.fairCompareHint}</p>
+              <p className="text-xs text-[var(--muted)] leading-relaxed">
+                {t.costs.fairCompareHint}
+              </p>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--surface-subtle)] px-3 py-2 text-xs font-semibold">
+            <div className="inline-flex items-center gap-2 rounded-full glass-inset px-3.5 py-2 text-xs font-semibold">
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={fairMode}
                   onChange={(e) => setFairMode(e.target.checked)}
-                  className="h-4 w-4 shrink-0 rounded accent-[var(--accent)]"
+                  className="shrink-0"
                 />
                 <span>{t.costs.fairCompareToggle}</span>
               </label>
@@ -122,7 +126,7 @@ export function CompareClient({
           </div>
 
           {fairMode ? (
-            <div className="grid sm:grid-cols-3 gap-3 pt-2 hairline-t">
+            <div className="animate-expand grid sm:grid-cols-3 gap-3 pt-3 hairline-t">
               {baseTable.uncoveredCategoryIds.map((cid) => (
                 <Input
                   key={cid}
@@ -145,8 +149,8 @@ export function CompareClient({
       <Card className="overflow-x-auto max-w-full">
         <table className="w-full min-w-[480px] text-sm border-collapse">
           <thead>
-            <tr className="hairline-b bg-[var(--surface-subtle)]/50">
-              <th className="text-left p-3 sm:p-4 w-32 sm:w-44 font-medium text-xs text-[var(--muted)] sticky left-0 bg-[var(--surface)] z-10">
+            <tr className="hairline-b bg-[var(--surface-subtle)]/40">
+              <th className="text-left p-3.5 sm:p-4 w-32 sm:w-44 font-medium text-xs text-[var(--muted)] sticky left-0 frosted z-10">
                 {t.costs.categoryBreakdown}
               </th>
               {offers.map((o) => {
@@ -157,12 +161,17 @@ export function CompareClient({
                 const effGuest = table.effectivePerGuest[o.id];
 
                 return (
-                  <th key={o.id} className="text-left p-4 align-top min-w-56">
+                  <th
+                    key={o.id}
+                    className={`text-left p-4 align-top min-w-56 ${
+                      isCheapest ? "bg-[var(--ok)]/[0.03]" : ""
+                    }`}
+                  >
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Link
                           href={`/p/${projectId}/offers/${o.id}`}
-                          className="font-semibold text-base hover:text-[var(--accent)]"
+                          className="font-semibold text-base tracking-tight hover:text-[var(--accent)] transition-colors"
                         >
                           {o.vendorName}
                         </Link>
@@ -174,7 +183,7 @@ export function CompareClient({
                         ) : null}
                       </div>
 
-                      <p className="text-xl font-semibold tabular">
+                      <p className="text-2xl font-semibold tracking-tight tabular">
                         {formatMoney(effTotal, locale)}
                       </p>
 
@@ -193,7 +202,7 @@ export function CompareClient({
                           </p>
                         ) : null}
                         {table.differenceToCheapest[o.id] > 0 ? (
-                          <p className="text-[var(--warn)]">
+                          <p className="text-[var(--warn)] font-medium">
                             +{formatMoney(table.differenceToCheapest[o.id], locale)}
                           </p>
                         ) : null}
@@ -223,7 +232,7 @@ export function CompareClient({
           <tbody className="divide-y divide-[var(--separator)]">
             {table.rows.map((row) => (
               <tr key={row.categoryId}>
-                <td className="p-4 text-xs font-medium text-[var(--muted)] sticky left-0 bg-[var(--surface)]">
+                <td className="p-3.5 sm:p-4 text-xs font-medium text-[var(--muted)] sticky left-0 frosted z-10">
                   {catNameById.get(row.categoryId) ?? row.categoryId}
                 </td>
                 {offers.map((o) => {
@@ -240,7 +249,7 @@ export function CompareClient({
                         </div>
                       ) : val !== null ? (
                         <p
-                          className={`tabular font-medium ${
+                          className={`tabular font-semibold ${
                             lowest ? "text-[var(--ok)]" : ""
                           }`}
                         >
@@ -260,7 +269,7 @@ export function CompareClient({
                       )}
 
                       {labels.length > 0 ? (
-                        <p className="text-[11px] text-[var(--muted)]">
+                        <p className="text-[11px] text-[var(--muted)] leading-relaxed">
                           {labels.join(" · ")}
                         </p>
                       ) : null}
@@ -272,11 +281,11 @@ export function CompareClient({
 
             {/* Pros & Cons row */}
             <tr>
-              <td className="p-4 text-xs font-medium text-[var(--muted)] sticky left-0 bg-[var(--surface)]">
+              <td className="p-3.5 sm:p-4 text-xs font-medium text-[var(--muted)] sticky left-0 frosted z-10">
                 Pros / Cons
               </td>
               {offers.map((o) => (
-                <td key={o.id} className="p-4 align-top text-xs space-y-1.5">
+                <td key={o.id} className="p-4 align-top text-xs space-y-1.5 leading-relaxed">
                   {o.pros.map((p, idx) => (
                     <p key={`p${idx}`} className="text-[var(--ok)]">
                       + {p}
@@ -296,7 +305,7 @@ export function CompareClient({
 
             {/* Select action row */}
             <tr>
-              <td className="p-3 sm:p-4 text-xs font-medium text-[var(--muted)] sticky left-0 bg-[var(--surface)]">
+              <td className="p-3.5 sm:p-4 text-xs font-medium text-[var(--muted)] sticky left-0 frosted z-10">
                 <span className="inline-flex items-center gap-1">
                   <span>{t.common.actions}</span>
                   <InfoPopover

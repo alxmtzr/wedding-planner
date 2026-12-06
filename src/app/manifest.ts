@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Kostenrechner, Vergleich, Gästeliste & Aufgaben für eure Hochzeit",
     start_url: "/",
     display: "standalone",
-    background_color: "#f5f5f7",
+    background_color: "#f3f4f8",
     theme_color: "#0071e3",
   };
 }

@@ -10,7 +10,7 @@ export function LocaleToggle({ locale }: { locale: Locale }) {
     <div
       role="group"
       aria-label="Language"
-      className="inline-flex items-center rounded-full bg-[var(--surface-subtle)] p-0.5 text-xs font-medium"
+      className="inline-flex items-center rounded-full bg-[var(--glass-pill)] border border-[var(--glass-border)] p-0.5 text-[11px] font-semibold"
     >
       {(["de", "en"] as const).map((lang) => {
         const active = locale === lang;
@@ -20,9 +20,9 @@ export function LocaleToggle({ locale }: { locale: Locale }) {
             type="button"
             disabled={pending}
             onClick={() => startTransition(() => switchLocaleAction(lang))}
-            className={`px-2.5 py-1 rounded-full transition-colors cursor-pointer uppercase ${
+            className={`pressable px-2.5 py-1 rounded-full transition-all duration-200 cursor-pointer uppercase ${
               active
-                ? "bg-[var(--surface)] text-[var(--foreground)] shadow-xs"
+                ? "bg-[var(--surface-solid)] text-[var(--foreground)] shadow-xs"
                 : "text-[var(--muted)] hover:text-[var(--foreground)]"
             }`}
           >

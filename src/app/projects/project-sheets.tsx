@@ -50,12 +50,12 @@ export function NewProjectSheet({
           label={t.projects.totalBudget}
           placeholder="25000"
         />
-        <label className="flex items-center gap-2.5 text-sm py-1 cursor-pointer">
+        <label className="flex items-center gap-2.5 text-sm rounded-2xl glass-inset px-3.5 py-2.5 cursor-pointer">
           <input
             type="checkbox"
             name="seedTasks"
             defaultChecked
-            className="h-4 w-4 rounded accent-[var(--accent)]"
+            className="shrink-0"
           />
           <span>{t.projects.seedTasksLabel}</span>
         </label>
@@ -103,11 +103,11 @@ export function DuplicateProjectSheet({
           defaultValue={`${sourceName} (Copy)`}
           required
         />
-        <label className="flex items-center gap-2.5 text-sm py-1 cursor-pointer">
+        <label className="flex items-center gap-2.5 text-sm rounded-2xl glass-inset px-3.5 py-2.5 cursor-pointer">
           <input
             type="checkbox"
             name="includeOffers"
-            className="h-4 w-4 rounded accent-[var(--accent)]"
+            className="shrink-0"
           />
           <span>{t.projects.includeOffers}</span>
         </label>

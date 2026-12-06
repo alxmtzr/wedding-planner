@@ -1,8 +1,5 @@
 import { notFound } from "next/navigation";
-import { InfoPopover } from "@/components/info-popover";
-import { Badge, Card, SectionHeader } from "@/components/ui";
 import { summarizeGuests } from "@/domain/guests";
-import { tr } from "@/i18n";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
 import { requireUser } from "@/server/session";
@@ -60,55 +57,14 @@ export default async function GuestsPage({
   }));
 
   return (
-    <div className="space-y-5">
-      <SectionHeader
-        title={t.guests.title}
-        subtitle={t.guests.subtitle}
-        info={
-          <InfoPopover
-            title={t.help.guestGroupVsHouseholdTitle}
-            text={t.help.guestGroup}
-          />
-        }
-      />
-
-      <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <p className="text-sm font-semibold">
-            {tr(t.guests.summaryLine, {
-              expected: summary.expected,
-              yes: summary.rsvp.yes,
-              pending: summary.rsvp.pending,
-              no: summary.rsvp.no,
-            })}
-          </p>
-          <p className="text-xs text-[var(--muted)]">
-            {tr(t.guests.dietaryLine, {
-              veg: summary.meals.vegetarian,
-              vegan: summary.meals.vegan,
-              gf: summary.glutenFree,
-              unknown: summary.meals.unknown,
-            })}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {ageGroups.map((ag) => (
-            <Badge key={ag.id} tone="accent">
-              {ag.name}: {summary.byAgeGroup[ag.id] ?? 0}
-            </Badge>
-          ))}
-        </div>
-      </Card>
-
-      <GuestsClient
-        projectId={id}
-        guests={guestViews}
-        ageGroups={ageGroups}
-        preconfiguredGroups={preconfiguredGroups}
-        households={householdViews}
-        t={t}
-      />
-    </div>
+    <GuestsClient
+      projectId={id}
+      guests={guestViews}
+      summary={summary}
+      ageGroups={ageGroups}
+      preconfiguredGroups={preconfiguredGroups}
+      households={householdViews}
+      t={t}
+    />
   );
 }

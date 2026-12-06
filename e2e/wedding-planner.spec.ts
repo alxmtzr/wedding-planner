@@ -115,7 +115,11 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await expect(page.getByText("Musikanlage & Technik")).toBeVisible();
 
   const offerShot = shotPath("offer-calculator-desktop.png");
-  if (offerShot) await page.screenshot({ path: offerShot, fullPage: true });
+  if (offerShot) {
+    await expect(page.locator(".sheet-content")).toBeHidden();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: offerShot, fullPage: true });
+  }
 
   // Back to Location category and add Offer 2: Gutshof Sonnental
   await page.click('a:has-text("Location")');
@@ -169,9 +173,46 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await page.check('input[name="glutenFree"]');
   await page.click('button[type="submit"]:has-text("Speichern")');
   await expect(page.getByText("Anna Müller")).toBeVisible();
+  await expect(page.locator(".sheet-content")).toBeHidden();
+
+  // Add second guest in preconfigured group "Familie Sam" and drag Anna across groups into "Familie Sam"
+  await page.locator('button:has-text("Gast hinzufügen")').first().click();
+  await page.fill('input[name="firstName"]', "Ben");
+  await page.fill('input[name="lastName"]', "Weber");
+  await page.selectOption('select[data-combo="groupName"]', "Familie Sam");
+  await page.click('button[type="submit"]:has-text("Speichern")');
+  await expect(page.getByText("Ben Weber")).toBeVisible();
+  await expect(page.locator(".sheet-content")).toBeHidden();
+
+  await page.click('button:has-text("Nach Gruppe")');
+  const guestHandles = page.getByRole("button", {
+    name: "Am Griff ziehen, um die Reihenfolge anzupassen",
+  });
+  const benHandle = await guestHandles.nth(0).boundingBox();
+  const annaHandle = await guestHandles.nth(1).boundingBox();
+  if (benHandle && annaHandle) {
+    await page.mouse.move(
+      annaHandle.x + annaHandle.width / 2,
+      annaHandle.y + annaHandle.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      benHandle.x + benHandle.width / 2,
+      benHandle.y + benHandle.height / 2,
+      { steps: 10 },
+    );
+    await page.mouse.up();
+  }
+  const familieSection = page.locator("section", { hasText: "Familie Sam" });
+  await expect(familieSection.getByText("Ben Weber")).toBeVisible();
+  await expect(familieSection.getByText("Anna Müller")).toBeVisible();
 
   const guestsShot = shotPath("guests-desktop.png");
-  if (guestsShot) await page.screenshot({ path: guestsShot, fullPage: true });
+  if (guestsShot) {
+    await expect(page.locator(".sheet-content")).toBeHidden();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: guestsShot, fullPage: true });
+  }
 
   // 7. Tasks: reorder via drag handle & tick off a task
   await page.click('a:has-text("Aufgaben")');
@@ -244,10 +285,44 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
     }
   }
 
+  // 10. Mobile PWA Pull-to-Refresh touch gesture at top of page
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto(projectUrl);
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    const makeTouch = (y: number) =>
+      new Touch({
+        identifier: 1,
+        target: document.body,
+        clientX: 196,
+        clientY: y,
+        pageX: 196,
+        pageY: y,
+      });
+    document.body.dispatchEvent(
+      new TouchEvent("touchstart", { touches: [makeTouch(120)], bubbles: true }),
+    );
+    document.body.dispatchEvent(
+      new TouchEvent("touchmove", {
+        touches: [makeTouch(280)],
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    document.body.dispatchEvent(
+      new TouchEvent("touchend", { touches: [], bubbles: true }),
+    );
+  });
+  await expect(page.getByTestId("pull-to-refresh")).toHaveAttribute("data-refreshing", "true");
+  await expect(page.getByTestId("pull-to-refresh")).toHaveAttribute("data-refreshing", "false", {
+    timeout: 3000,
+  });
+
   const mobileShot = shotPath("dashboard-mobile.png");
   if (mobileShot) {
     await page.setViewportSize({ width: 393, height: 852 });
     await page.goto(projectUrl);
+    await page.waitForTimeout(300);
     await page.screenshot({ path: mobileShot });
   }
 });

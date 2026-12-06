@@ -3,6 +3,7 @@
 import {
   Check,
   Edit3,
+  Globe,
   Mail,
   Phone,
   Plus,
@@ -138,7 +139,7 @@ export function CostItemFormSheet({
       >
         {!existing ? (
           <div className="space-y-1.5">
-            <p className="text-[11px] font-medium text-[var(--muted)]">
+            <p className="text-[11px] font-medium text-[var(--muted)] px-0.5">
               {t.costs.quickVenuePerks}
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -147,7 +148,7 @@ export function CostItemFormSheet({
                   key={p.label}
                   type="button"
                   onClick={() => applyPreset(p)}
-                  className="pressable px-2.5 py-1 rounded-full bg-[var(--surface-subtle)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] text-xs font-medium cursor-pointer"
+                  className="pressable px-3 py-1 rounded-full btn-secondary-glass hover:border-[var(--accent)]/40 hover:text-[var(--accent)] text-xs font-medium cursor-pointer"
                 >
                   + {p.label}
                 </button>
@@ -166,7 +167,7 @@ export function CostItemFormSheet({
           autoFocus
         />
 
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-subtle)] px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-2 rounded-2xl glass-inset px-3.5 py-2.5">
           <label className="flex items-center gap-2.5 text-sm font-medium cursor-pointer min-w-0">
             <input
               type="checkbox"
@@ -181,7 +182,7 @@ export function CostItemFormSheet({
                   setUnitPrice("");
                 }
               }}
-              className="h-4 w-4 shrink-0 rounded accent-[var(--ok)]"
+              className="check-ok shrink-0"
             />
             <span className="truncate">{t.costs.includedToggle}</span>
           </label>
@@ -267,7 +268,7 @@ export function CostItemFormSheet({
           )}
 
         {!includedFree && type === "per_person" && (
-          <div className="rounded-xl bg-[var(--surface-subtle)] p-3.5 space-y-3">
+          <div className="rounded-2xl glass-inset p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
                 <input
@@ -275,7 +276,6 @@ export function CostItemFormSheet({
                   name="useGroupPrices"
                   checked={useGroupPrices}
                   onChange={(e) => setUseGroupPrices(e.target.checked)}
-                  className="h-4 w-4 rounded accent-[var(--accent)]"
                 />
                 <span>{t.costs.pricePerAgeGroup}</span>
               </label>
@@ -288,7 +288,7 @@ export function CostItemFormSheet({
               </button>
             </div>
             {useGroupPrices && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <div className="animate-expand grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {ageGroups.map((ag) => (
                   <Input
                     key={ag.id}
@@ -299,7 +299,7 @@ export function CostItemFormSheet({
                     onChange={(e) =>
                       setGroupPrices((prev) => ({ ...prev, [ag.id]: e.target.value }))
                     }
-                    className="bg-[var(--surface)]"
+                    className="bg-[var(--surface-solid)]"
                   />
                 ))}
               </div>
@@ -325,14 +325,13 @@ export function CostItemFormSheet({
                 {categories.map((c) => (
                   <label
                     key={c.id}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--surface-subtle)] text-xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full glass-inset text-xs cursor-pointer"
                   >
                     <input
                       type="checkbox"
                       name="percentBaseCategoryIds"
                       value={c.id}
                       defaultChecked={existing?.percentBaseCategoryIds.includes(c.id)}
-                      className="rounded accent-[var(--accent)]"
                     />
                     <span>{c.name}</span>
                   </label>
@@ -344,12 +343,14 @@ export function CostItemFormSheet({
 
         {!includedFree && type === "discount" && (
           <div className="space-y-3">
-            <div className="inline-flex flex-wrap rounded-xl bg-[var(--surface-subtle)] p-0.5 text-xs font-medium">
+            <div className="inline-flex flex-wrap rounded-full bg-[var(--glass-pill)] border border-[var(--glass-border)] p-0.5 text-xs font-medium">
               <button
                 type="button"
                 onClick={() => setDiscountPercentMode(false)}
-                className={`px-3 py-1.5 rounded-lg cursor-pointer ${
-                  !discountPercentMode ? "bg-[var(--surface)] shadow-xs" : "text-[var(--muted)]"
+                className={`pressable px-3.5 py-1.5 rounded-full cursor-pointer ${
+                  !discountPercentMode
+                    ? "bg-[var(--surface-solid)] shadow-xs"
+                    : "text-[var(--muted)]"
                 }`}
               >
                 {t.costs.discountModeFixed}
@@ -357,8 +358,10 @@ export function CostItemFormSheet({
               <button
                 type="button"
                 onClick={() => setDiscountPercentMode(true)}
-                className={`px-3 py-1.5 rounded-lg cursor-pointer ${
-                  discountPercentMode ? "bg-[var(--surface)] shadow-xs" : "text-[var(--muted)]"
+                className={`pressable px-3.5 py-1.5 rounded-full cursor-pointer ${
+                  discountPercentMode
+                    ? "bg-[var(--surface-solid)] shadow-xs"
+                    : "text-[var(--muted)]"
                 }`}
               >
                 {t.costs.discountModePercent}
@@ -391,7 +394,7 @@ export function CostItemFormSheet({
               type="checkbox"
               name="isOptional"
               defaultChecked={existing?.isOptional ?? false}
-              className="h-4 w-4 shrink-0 rounded accent-[var(--accent)]"
+              className="shrink-0"
             />
             <span className="truncate">{t.costs.optionalItem}</span>
           </label>
@@ -492,13 +495,13 @@ export function EditOfferSheet({
           />
         </div>
 
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-subtle)] px-3.5 py-2.5">
+        <div className="flex items-center justify-between gap-2 rounded-2xl glass-inset px-3.5 py-2.5">
           <label className="flex items-center gap-2.5 text-sm cursor-pointer min-w-0">
             <input
               type="checkbox"
               name="isSelected"
               defaultChecked={offer.isSelected}
-              className="h-4 w-4 shrink-0 rounded accent-[var(--accent)]"
+              className="shrink-0"
             />
             <span className="truncate">{t.costs.selectForBudget}</span>
           </label>
@@ -508,7 +511,7 @@ export function EditOfferSheet({
           />
         </div>
 
-        <div className="rounded-xl bg-[var(--surface-subtle)] p-3.5 space-y-2.5">
+        <div className="rounded-2xl glass-inset p-3.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <label className="flex items-center gap-2 text-xs font-medium cursor-pointer min-w-0">
               <input
@@ -516,7 +519,7 @@ export function EditOfferSheet({
                 name="useHeadcountOverride"
                 checked={useOverride}
                 onChange={(e) => setUseOverride(e.target.checked)}
-                className="h-4 w-4 shrink-0 rounded accent-[var(--accent)]"
+                className="shrink-0"
               />
               <span className="break-words">{t.costs.headcountOverride}</span>
             </label>
@@ -530,7 +533,7 @@ export function EditOfferSheet({
               {tr(t.costs.useProjectHeadcount, { count: projectHeadcountTotal })}
             </p>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="animate-expand grid grid-cols-2 sm:grid-cols-3 gap-2">
               {ageGroups.map((ag) => (
                 <Input
                   key={ag.id}
@@ -539,7 +542,7 @@ export function EditOfferSheet({
                   min={0}
                   label={ag.name}
                   defaultValue={offer.headcountOverride?.[ag.id] ?? ag.plannedCount}
-                  className="bg-[var(--surface)]"
+                  className="bg-[var(--surface-solid)]"
                 />
               ))}
             </div>
@@ -592,7 +595,7 @@ export function EditOfferSheet({
                 await deleteOfferAction(projectId, offer.categoryId, offer.id);
               }
             }}
-            className="text-xs font-medium text-[var(--danger)] inline-flex items-center gap-1 cursor-pointer"
+            className="pressable text-xs font-medium text-[var(--danger)] inline-flex items-center gap-1 cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" />
             <span>{t.common.delete}</span>
@@ -693,6 +696,11 @@ export function OfferItemsAndPaymentsClient({
     });
   };
 
+  const normalizedWebsite =
+    offer.contact.website && !/^https?:\/\//i.test(offer.contact.website)
+      ? `https://${offer.contact.website}`
+      : offer.contact.website;
+
   return (
     <div className="space-y-6 min-w-0">
       {/* Budget selection button with explanation */}
@@ -726,10 +734,10 @@ export function OfferItemsAndPaymentsClient({
       ) : null}
 
       {/* Cost Items card with Drag & Drop */}
-      <Card className="p-4 sm:p-5 space-y-4">
+      <Card className="p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <h2 className="text-base font-semibold">{t.costs.itemsTitle}</h2>
+            <h2 className="text-base font-semibold tracking-tight">{t.costs.itemsTitle}</h2>
             <InfoPopover title={t.help.itemCategoryTitle} text={t.help.itemCategory} />
           </div>
           <CostItemFormSheet
@@ -761,13 +769,13 @@ export function OfferItemsAndPaymentsClient({
               const res = itemAmounts[item.id] ?? { amountCents: 0, counted: true };
               return (
                 <div
-                  className={`py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0 ${
-                    !res.counted ? "opacity-50" : ""
+                  className={`py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0 transition-opacity duration-200 ${
+                    !res.counted ? "opacity-45" : ""
                   }`}
                 >
                   <div className="flex items-start gap-2 min-w-0 flex-1 basis-52">
                     {handle}
-                    <div className="min-w-0 space-y-0.5 flex-1">
+                    <div className="min-w-0 space-y-1 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-sm font-medium break-words">
                           {item.label}
@@ -799,7 +807,6 @@ export function OfferItemsAndPaymentsClient({
                             ),
                           )
                         }
-                        className="h-4 w-4 rounded accent-[var(--accent)] cursor-pointer"
                       />
                     ) : null}
 
@@ -829,7 +836,7 @@ export function OfferItemsAndPaymentsClient({
                         <button
                           type="button"
                           aria-label={t.common.edit}
-                          className="pressable p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+                          className="pressable p-1.5 rounded-full text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
@@ -843,7 +850,7 @@ export function OfferItemsAndPaymentsClient({
                       onClick={() =>
                         startTransition(() => deleteCostItemAction(projectId, item.id))
                       }
-                      className="pressable p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+                      className="pressable p-1.5 rounded-full text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-subtle)] cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -860,26 +867,45 @@ export function OfferItemsAndPaymentsClient({
         offer.contact.phone ||
         offer.contact.email ||
         offer.contact.website) && (
-        <Card className="p-4 sm:p-5 space-y-2">
-          <h2 className="text-base font-semibold">{t.costs.contactSection}</h2>
-          <div className="flex flex-wrap gap-4 text-sm min-w-0">
-            {offer.contact.name ? <span>{offer.contact.name}</span> : null}
+        <Card className="p-4 sm:p-6 space-y-3">
+          <h2 className="text-base font-semibold tracking-tight">
+            {t.costs.contactSection}
+          </h2>
+          <div className="flex flex-wrap items-center gap-2.5 text-xs min-w-0">
+            {offer.contact.name ? (
+              <span className="px-3 py-1.5 rounded-full glass-inset font-medium text-[var(--foreground)] max-w-full truncate">
+                {offer.contact.name}
+              </span>
+            ) : null}
             {offer.contact.phone ? (
               <a
                 href={`tel:${offer.contact.phone}`}
-                className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline"
+                className="pressable px-3 py-1.5 rounded-full btn-secondary-glass inline-flex items-center gap-1.5 text-[var(--accent)] font-medium"
               >
-                <Phone className="h-3.5 w-3.5" />
-                {offer.contact.phone}
+                <Phone className="h-3.5 w-3.5 shrink-0" />
+                <span>{offer.contact.phone}</span>
               </a>
             ) : null}
             {offer.contact.email ? (
               <a
                 href={`mailto:${offer.contact.email}`}
-                className="inline-flex items-center gap-1 text-[var(--accent)] hover:underline break-all"
+                className="pressable px-3 py-1.5 rounded-full btn-secondary-glass inline-flex items-center gap-1.5 text-[var(--accent)] font-medium max-w-full break-all"
               >
                 <Mail className="h-3.5 w-3.5 shrink-0" />
-                {offer.contact.email}
+                <span>{offer.contact.email}</span>
+              </a>
+            ) : null}
+            {normalizedWebsite ? (
+              <a
+                href={normalizedWebsite}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pressable px-3 py-1.5 rounded-full btn-secondary-glass inline-flex items-center gap-1.5 text-[var(--accent)] font-medium max-w-full truncate"
+              >
+                <Globe className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
+                  {offer.contact.website.replace(/^https?:\/\/(www\.)?/i, "")}
+                </span>
               </a>
             ) : null}
           </div>
@@ -887,10 +913,12 @@ export function OfferItemsAndPaymentsClient({
       )}
 
       {/* Payments card (unlocked when booked) */}
-      <Card className="p-4 sm:p-5 space-y-4">
+      <Card className="p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <h2 className="text-base font-semibold">{t.costs.paymentsTitle}</h2>
+            <h2 className="text-base font-semibold tracking-tight">
+              {t.costs.paymentsTitle}
+            </h2>
             <InfoPopover title={t.help.paymentsTitle} text={t.help.payments} />
           </div>
           {offer.status === "booked" ? (
@@ -932,12 +960,8 @@ export function OfferItemsAndPaymentsClient({
                   />
                   <Input name="dueDate" type="date" label={t.costs.dueDate} />
                 </div>
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="checkbox"
-                    name="paidNow"
-                    className="h-4 w-4 rounded accent-[var(--accent)]"
-                  />
+                <label className="flex items-center gap-2.5 text-sm cursor-pointer">
+                  <input type="checkbox" name="paidNow" />
                   <span>{t.costs.markPaid}</span>
                 </label>
                 <div className="flex justify-end gap-2">
@@ -964,7 +988,7 @@ export function OfferItemsAndPaymentsClient({
             {payments.map((p) => (
               <div
                 key={p.id}
-                className="py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+                className="py-3 flex flex-wrap items-center justify-between gap-2.5"
               >
                 <div className="min-w-0 flex-1 basis-44">
                   <p className="text-sm font-medium break-words">{p.label}</p>
@@ -995,7 +1019,7 @@ export function OfferItemsAndPaymentsClient({
                     type="button"
                     disabled={pending}
                     onClick={() => startTransition(() => deletePaymentAction(projectId, p.id))}
-                    className="pressable p-1.5 text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
+                    className="pressable p-1.5 rounded-full text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

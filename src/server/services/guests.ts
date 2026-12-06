@@ -32,11 +32,18 @@ export function ensureGuestGroup(
     .where(and(eq(guestGroups.projectId, projectId), eq(guestGroups.name, trimmed)))
     .get();
   if (existing) return;
+  const all = tx
+    .select({ sortOrder: guestGroups.sortOrder })
+    .from(guestGroups)
+    .where(eq(guestGroups.projectId, projectId))
+    .all();
+  const nextOrder = all.reduce((m, r) => Math.max(m, r.sortOrder), -1) + 1;
   tx.insert(guestGroups)
     .values({
       id: crypto.randomUUID(),
       projectId,
       name: trimmed,
+      sortOrder: nextOrder,
       createdBy: actorId,
       updatedBy: actorId,
     })
@@ -94,7 +101,7 @@ export function listGuests(db: Db, projectId: string) {
     .select()
     .from(guests)
     .where(eq(guests.projectId, projectId))
-    .orderBy(asc(guests.lastName), asc(guests.firstName))
+    .orderBy(asc(guests.sortOrder), asc(guests.createdAt), asc(guests.firstName))
     .all();
 }
 
@@ -220,6 +227,12 @@ export function createGuest(db: Db, actor: Actor, input: GuestInput): string {
     );
     const groupName = input.groupName?.trim() ?? "";
     ensureGuestGroup(tx, actor.id, input.projectId, groupName);
+    const existingOrders = tx
+      .select({ sortOrder: guests.sortOrder })
+      .from(guests)
+      .where(eq(guests.projectId, input.projectId))
+      .all();
+    const nextOrder = existingOrders.reduce((m, r) => Math.max(m, r.sortOrder), -1) + 1;
     tx.insert(guests)
       .values({
         id,
@@ -239,6 +252,7 @@ export function createGuest(db: Db, actor: Actor, input: GuestInput): string {
         email: input.email?.trim() ?? "",
         invitationSent: input.invitationSent ?? false,
         notes: input.notes?.trim() ?? "",
+        sortOrder: nextOrder,
         createdBy: actor.id,
         updatedBy: actor.id,
       })
@@ -366,6 +380,12 @@ export function importProjectGuestsCsv(
   }
 
   db.transaction((tx) => {
+    const existingOrders = tx
+      .select({ sortOrder: guests.sortOrder })
+      .from(guests)
+      .where(eq(guests.projectId, projectId))
+      .all();
+    let nextOrder = existingOrders.reduce((m, r) => Math.max(m, r.sortOrder), -1) + 1;
     for (const g of parsed.guests) {
       const householdId = ensureHousehold(tx, actor.id, projectId, g.household);
       const groupName = g.groupName?.trim() ?? "";
@@ -389,6 +409,7 @@ export function importProjectGuestsCsv(
           email: g.email,
           invitationSent: g.invitationSent,
           notes: g.notes,
+          sortOrder: nextOrder++,
           createdBy: actor.id,
           updatedBy: actor.id,
         })
@@ -490,6 +511,50 @@ export function renameGuestGroup(
       entityId: projectId,
       action: "update",
       summary: `Group "${from}" → "${to || "ungrouped"}"`,
+    });
+  });
+}
+
+/**
+ * Reorders guests in a project and optionally updates their `groupName` in one transaction
+ * (used for both intra-group drag-and-drop sorting and cross-group drag-and-drop moves).
+ */
+export function reorderGuests(
+  db: Db,
+  actor: Actor,
+  projectId: string,
+  ordered: readonly { id: string; groupName?: string }[],
+): void {
+  if (ordered.length === 0) return;
+  const now = new Date().toISOString();
+  db.transaction((tx) => {
+    const ensuredGroups = new Set<string>();
+    ordered.forEach((entry, idx) => {
+      const values: Partial<typeof guests.$inferInsert> = {
+        sortOrder: idx,
+        updatedAt: now,
+        updatedBy: actor.id,
+      };
+      if (entry.groupName !== undefined) {
+        const trimmed = entry.groupName.trim();
+        values.groupName = trimmed;
+        if (trimmed && !ensuredGroups.has(trimmed)) {
+          ensuredGroups.add(trimmed);
+          ensureGuestGroup(tx, actor.id, projectId, trimmed);
+        }
+      }
+      tx.update(guests)
+        .set(values)
+        .where(and(eq(guests.projectId, projectId), eq(guests.id, entry.id)))
+        .run();
+    });
+    recordAudit(tx, {
+      projectId,
+      userId: actor.id,
+      entity: "guest",
+      entityId: projectId,
+      action: "update",
+      summary: `Reordered ${ordered.length} guests`,
     });
   });
 }

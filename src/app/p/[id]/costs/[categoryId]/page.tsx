@@ -1,7 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import { SectionHeader } from "@/components/ui";
+import { BackPill, SectionHeader } from "@/components/ui";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
 import { requireUser } from "@/server/session";
@@ -41,14 +39,8 @@ export default async function CategoryDetailPage({
     }));
 
   return (
-    <div className="space-y-5">
-      <Link
-        href={`/p/${id}/costs`}
-        className="inline-flex items-center gap-1.5 text-sm text-[var(--accent)] font-medium"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        <span>{t.costs.title}</span>
-      </Link>
+    <div className="space-y-5 min-w-0">
+      <BackPill href={`/p/${id}/costs`}>{t.costs.title}</BackPill>
 
       <SectionHeader
         title={category.name}

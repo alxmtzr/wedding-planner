@@ -84,7 +84,7 @@ function SortableRow({
 
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
-    transition,
+    transition: transition ?? "transform 220ms cubic-bezier(0.32, 0.72, 0, 1)",
     zIndex: isDragging ? 30 : undefined,
     position: isDragging ? "relative" : undefined,
   };
@@ -96,7 +96,7 @@ function SortableRow({
       aria-label={handleLabel}
       {...attributes}
       {...listeners}
-      className="touch-none p-1.5 -ml-1 rounded-lg text-[var(--muted)]/65 hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-grab active:cursor-grabbing shrink-0"
+      className="pressable touch-none p-1.5 -ml-1 rounded-xl text-[var(--muted)]/60 hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-grab active:cursor-grabbing shrink-0"
     >
       <GripVertical className="h-4 w-4" />
     </button>
@@ -108,7 +108,7 @@ function SortableRow({
       style={style}
       className={
         isDragging
-          ? "bg-[var(--surface)] rounded-xl shadow-lg ring-1 ring-[var(--accent)]/40 scale-[1.01]"
+          ? "liquid-glass rounded-2xl ring-2 ring-[var(--accent)]/35 scale-[1.015]"
           : ""
       }
     >
