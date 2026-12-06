@@ -12,20 +12,28 @@ export function sumCents(values: readonly Cents[]): Cents {
   return values.reduce((acc, v) => acc + v, 0);
 }
 
-/** Parses user input like "1.234,56", "1234.56" or "85" into cents. Returns null if invalid. */
+/**
+ * Parses user input like "1.234,56", "1,234.56", "2'500", "1 200 €" or "85" into cents.
+ * Returns null if invalid.
+ */
 export function parseMoney(input: string): Cents | null {
-  const trimmed = input.trim().replace(/\s|€/g, "");
+  const trimmed = input.trim().replace(/[\s\u00A0\u202F'’€]/g, "");
   if (trimmed === "") return null;
   let normalized = trimmed;
   const lastComma = normalized.lastIndexOf(",");
   const lastDot = normalized.lastIndexOf(".");
   if (lastComma > lastDot) {
-    // German format: dots are thousands separators, comma is the decimal separator.
-    normalized = normalized.replace(/\./g, "").replace(",", ".");
+    if (lastDot === -1 && /^-?\d{1,3}(,\d{3}){2,}$/.test(normalized)) {
+      // Multi-group English thousands separators without decimals, e.g. "1,000,000".
+      normalized = normalized.replace(/,/g, "");
+    } else {
+      // German format: dots are thousands separators, comma is the decimal separator.
+      normalized = normalized.replace(/\./g, "").replace(",", ".");
+    }
   } else if (lastDot > lastComma && lastComma !== -1) {
     // English format with thousands commas.
     normalized = normalized.replace(/,/g, "");
-  } else if (lastDot !== -1 && /^\-?\d{1,3}(\.\d{3})+$/.test(normalized)) {
+  } else if (lastDot !== -1 && /^-?\d{1,3}(\.\d{3})+$/.test(normalized)) {
     // "1.234" without decimals is a German thousands separator.
     normalized = normalized.replace(/\./g, "");
   }

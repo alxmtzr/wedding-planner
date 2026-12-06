@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AlertTriangle, Star } from "lucide-react";
+import { HeadcountModeBanner } from "@/components/headcount-mode-banner";
 import { BackPill, Badge, Card, SectionHeader } from "@/components/ui";
 import { formatMoney } from "@/domain/money";
 import { tr } from "@/i18n";
@@ -31,6 +32,17 @@ export default async function OfferDetailPage({
     co.totals.items.map((r) => [r.itemId, { amountCents: r.amountCents, counted: r.counted }]),
   );
 
+  const headcountSourceLabel = co.offer.headcountOverride
+    ? t.costs.headcountSourceOverride
+    : snap.project.headcountMode === "guest_list"
+      ? t.costs.headcountSourceGuestList
+      : t.costs.headcountSourcePlanned;
+
+  const headcountBreakdown = snap.ageGroups
+    .filter((ag) => (co.headcount[ag.id] ?? 0) > 0)
+    .map((ag) => `${co.headcount[ag.id]} ${ag.name}`)
+    .join(" · ");
+
   return (
     <div className="space-y-5 min-w-0">
       <BackPill href={`/p/${id}/costs/${co.offer.categoryId}`}>
@@ -44,23 +56,38 @@ export default async function OfferDetailPage({
             projectId={id}
             offer={co.offer}
             ageGroups={snap.ageGroups}
+            projectHeadcount={snap.projectHeadcount}
             projectHeadcountTotal={snap.projectHeadcountTotal}
             t={t}
           />
         }
       />
 
+      <HeadcountModeBanner
+        projectId={id}
+        headcountMode={snap.project.headcountMode}
+        plannedCount={snap.projectHeadcountTotal}
+        guestListCount={snap.guestSummary.expected}
+        hasOfferOverride={Boolean(co.offer.headcountOverride)}
+        t={t}
+      />
+
       {/* Offer Totals Hero Card */}
       <Card className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
+        <div className="space-y-1 min-w-0">
           <p className="text-xs font-medium text-[var(--muted)]">{t.costs.total}</p>
           <p className="text-[32px] leading-tight font-semibold tracking-[-0.028em] tabular">
             {formatMoney(co.totals.totalCents, locale)}
           </p>
           {co.totals.perGuestCents !== null ? (
-            <p className="text-xs text-[var(--muted)] tabular">
+            <p className="text-xs text-[var(--muted)] tabular break-words">
               {formatMoney(co.totals.perGuestCents, locale)} ·{" "}
               {tr(t.costs.perGuest, { count: co.totals.headcount })}
+            </p>
+          ) : null}
+          {headcountBreakdown ? (
+            <p className="text-[11px] text-[var(--muted)] tabular break-words">
+              {headcountBreakdown} — {headcountSourceLabel}
             </p>
           ) : null}
         </div>
@@ -140,6 +167,7 @@ export default async function OfferDetailPage({
       <OfferItemsAndPaymentsClient
         projectId={id}
         offer={co.offer}
+        offerTotalCents={co.totals.totalCents}
         items={co.items}
         itemAmounts={itemAmounts}
         payments={co.payments}
