@@ -9,7 +9,7 @@ import { tr } from "@/i18n";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
 import { requireUser } from "@/server/session";
-import { getProjectSnapshot } from "@/server/services/summary";
+import { formatSnapshotOfferTxt, getProjectSnapshot } from "@/server/services/summary";
 import {
   EditOfferSheet,
   OfferItemsAndPaymentsClient,
@@ -114,6 +114,7 @@ export default async function OfferDetailPage({
 
   const heroTotalCents = venuePkg ? venuePkg.packageTotalCents : co.totals.totalCents;
   const heroPerGuestCents = venuePkg ? venuePkg.packagePerGuestCents : co.totals.perGuestCents;
+  const exportTxt = formatSnapshotOfferTxt(snap, co.offer.id, locale);
 
   return (
     <div className="space-y-5 min-w-0">
@@ -125,7 +126,12 @@ export default async function OfferDetailPage({
         title={co.offer.vendorName}
         action={
           <div className="flex items-center gap-2">
-            <OfferExportMenu projectId={id} offerId={co.offer.id} t={t} />
+            <OfferExportMenu
+              projectId={id}
+              offerId={co.offer.id}
+              exportTxt={exportTxt}
+              t={t}
+            />
             <EditOfferSheet
               projectId={id}
               offer={co.offer}

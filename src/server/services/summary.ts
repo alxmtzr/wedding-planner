@@ -192,16 +192,13 @@ export function exportAllDataJson(db: Db) {
   };
 }
 
-/** Assembles a complete Venue/Offer export bundle for .xlsx and .txt downloads. */
-export function buildOfferExportBundle(
-  db: Db,
-  projectId: string,
+/** Builds the OfferExportInput from an already-loaded ProjectSnapshot. */
+export function buildOfferExportInputFromSnapshot(
+  snap: ProjectSnapshot,
   offerId: string,
   locale: Locale = "de",
   today = todayIso(),
-): { filenameBase: string; xlsx: Uint8Array; txt: string } | null {
-  const snap = getProjectSnapshot(db, projectId, today);
-  if (!snap) return null;
+): OfferExportInput | null {
   const co = snap.offers.find((o) => o.offer.id === offerId);
   if (!co) return null;
 
@@ -239,7 +236,7 @@ export function buildOfferExportBundle(
     .filter(Boolean)
     .join(" & ");
 
-  const exportInput: OfferExportInput = {
+  return {
     locale,
     exportDate: today,
     projectName: snap.project.name,
@@ -271,9 +268,34 @@ export function buildOfferExportBundle(
     cons: co.offer.cons,
     notes: co.offer.notes,
   };
+}
+
+/** Formats plain-text breakdown directly from an already-computed snapshot (for instant synchronous iOS clipboard copy). */
+export function formatSnapshotOfferTxt(
+  snap: ProjectSnapshot,
+  offerId: string,
+  locale: Locale = "de",
+  today = todayIso(),
+): string {
+  const input = buildOfferExportInputFromSnapshot(snap, offerId, locale, today);
+  return input ? exportOfferToTxt(input) : "";
+}
+
+/** Assembles a complete Venue/Offer export bundle for .xlsx and .txt downloads. */
+export function buildOfferExportBundle(
+  db: Db,
+  projectId: string,
+  offerId: string,
+  locale: Locale = "de",
+  today = todayIso(),
+): { filenameBase: string; xlsx: Uint8Array; txt: string } | null {
+  const snap = getProjectSnapshot(db, projectId, today);
+  if (!snap) return null;
+  const exportInput = buildOfferExportInputFromSnapshot(snap, offerId, locale, today);
+  if (!exportInput) return null;
 
   return {
-    filenameBase: buildExportFilenameBase(co.offer.vendorName, today),
+    filenameBase: buildExportFilenameBase(exportInput.vendorName, today),
     xlsx: exportOfferToXlsx(exportInput),
     txt: exportOfferToTxt(exportInput),
   };

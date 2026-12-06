@@ -285,6 +285,13 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   expect(txtBody).toContain("Scheunenmiete");
   expect(txtBody).toContain("Deko & Traubogen extern");
   expect(txtBody).toContain("GESAMTPAKET LOCATION");
+
+  // Simulate iOS HTTP LAN context (where navigator.clipboard is undefined) and verify synchronous Copy!
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+  });
+  await page.getByTestId("export-copy-txt").click();
+  await expect(page.getByTestId("export-copy-txt")).toContainText("Kopiert!");
   await page.keyboard.press("Escape");
 
   // Verify Catering & Essen category page automatically displays items entered inside Locations!

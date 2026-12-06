@@ -10,7 +10,7 @@ import { tr } from "@/i18n";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
 import { requireUser } from "@/server/session";
-import { getProjectSnapshot } from "@/server/services/summary";
+import { formatSnapshotOfferTxt, getProjectSnapshot } from "@/server/services/summary";
 import {
   CategoryOffersClient,
   NewOfferSheet,
@@ -105,6 +105,7 @@ export default async function CategoryDetailPage({
           itemCount: co.items.length + linkedCount,
           coveredCategoryNames,
           missingCategoryNames,
+          exportTxt: formatSnapshotOfferTxt(snap, co.offer.id, locale),
         };
       }
 
@@ -125,6 +126,7 @@ export default async function CategoryDetailPage({
         overCapacity: co.totals.overCapacity,
         itemCount: co.items.length,
         venueScopeNames,
+        exportTxt: formatSnapshotOfferTxt(snap, co.offer.id, locale),
       };
     });
 

@@ -39,6 +39,7 @@ export interface OfferSummaryItem {
   coveredCategoryNames?: string[];
   missingCategoryNames?: string[];
   venueScopeNames?: string[];
+  exportTxt: string;
 }
 
 export interface VenueOption {
@@ -488,7 +489,13 @@ export function CategoryOffersClient({
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                     </Link>
-                    <OfferExportMenu projectId={projectId} offerId={o.id} compact t={t} />
+                    <OfferExportMenu
+                      projectId={projectId}
+                      offerId={o.id}
+                      exportTxt={o.exportTxt}
+                      compact
+                      t={t}
+                    />
                   </div>
                   {o.status !== "rejected" ? (
                     <div className="inline-flex items-center gap-1">
