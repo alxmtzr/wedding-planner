@@ -5,7 +5,7 @@ import { guestsToCsv, parseGuestCsv, type CsvGuest } from "@/domain/csv";
 import type { Circle, Meal, Rsvp, Side } from "@/domain/types";
 import { recordAudit, type Actor } from "../audit";
 import type { Db } from "../db/client";
-import { guestGroups, guests, households } from "../db/schema";
+import { guestGroups, guests, households, projects } from "../db/schema";
 import { listAgeGroups } from "./projects";
 
 export function listGuestGroups(db: Db, projectId: string) {
@@ -233,6 +233,13 @@ export function createGuest(db: Db, actor: Actor, input: GuestInput): string {
       .where(eq(guests.projectId, input.projectId))
       .all();
     const nextOrder = existingOrders.reduce((m, r) => Math.max(m, r.sortOrder), -1) + 1;
+    // Automatically switch project headcount calculation to live guest list when adding the first guest.
+    if (existingOrders.length === 0) {
+      tx.update(projects)
+        .set({ headcountMode: "guest_list", updatedAt: new Date().toISOString(), updatedBy: actor.id })
+        .where(eq(projects.id, input.projectId))
+        .run();
+    }
     tx.insert(guests)
       .values({
         id,
@@ -385,6 +392,12 @@ export function importProjectGuestsCsv(
       .from(guests)
       .where(eq(guests.projectId, projectId))
       .all();
+    if (existingOrders.length === 0) {
+      tx.update(projects)
+        .set({ headcountMode: "guest_list", updatedAt: new Date().toISOString(), updatedBy: actor.id })
+        .where(eq(projects.id, projectId))
+        .run();
+    }
     let nextOrder = existingOrders.reduce((m, r) => Math.max(m, r.sortOrder), -1) + 1;
     for (const g of parsed.guests) {
       const householdId = ensureHousehold(tx, actor.id, projectId, g.household);

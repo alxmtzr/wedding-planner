@@ -44,7 +44,10 @@ export interface BudgetSummary {
   plannedCents: Cents;
   bookedCents: Cents;
   paidCents: Cents;
-  /** Booked but not yet paid. */
+  /**
+   * Sum of still-unpaid obligations across all booked offers (computed per offer so
+   * an overpayment on Vendor A never hides an unpaid invoice on Vendor B).
+   */
   openCents: Cents;
   /** Total budget minus planned, or null without a total budget. */
   remainingCents: Cents | null;
@@ -69,7 +72,7 @@ export function isActiveOffer(o: Pick<BudgetOffer, "status" | "isSelected">): bo
 }
 
 /**
- * Aggregates planned, booked and paid amounts.
+ * Aggregates planned, booked, paid and per-vendor open amounts.
  * Planned and booked amounts are grouped by item category; payments by the offer's category.
  */
 export function computeBudget(
@@ -84,14 +87,24 @@ export function computeBudget(
   const contributors: Record<Id, Id[]> = {};
   const offerById = new Map(offers.map((o) => [o.id, o]));
 
+  const offerBookedTotal: Record<Id, Cents> = {};
+  const offerPaidTotal: Record<Id, Cents> = {};
+
   for (const offer of offers) {
     if (!isActiveOffer(offer)) continue;
+    let thisOfferSum = 0;
     for (const [categoryId, amount] of Object.entries(offer.byCategory)) {
       planned[categoryId] = (planned[categoryId] ?? 0) + amount;
+      thisOfferSum += amount;
       if (amount !== 0) {
         (contributors[categoryId] ??= []).push(offer.id);
       }
-      if (offer.status === "booked") booked[categoryId] = (booked[categoryId] ?? 0) + amount;
+      if (offer.status === "booked") {
+        booked[categoryId] = (booked[categoryId] ?? 0) + amount;
+      }
+    }
+    if (offer.status === "booked") {
+      offerBookedTotal[offer.id] = thisOfferSum;
     }
   }
 
@@ -99,6 +112,15 @@ export function computeBudget(
     const offer = offerById.get(payment.offerId);
     if (!offer || !payment.paidAt) continue;
     paid[offer.categoryId] = (paid[offer.categoryId] ?? 0) + payment.amountCents;
+    offerPaidTotal[offer.id] = (offerPaidTotal[offer.id] ?? 0) + payment.amountCents;
+  }
+
+  let openCents = 0;
+  for (const offer of offers) {
+    if (offer.status !== "booked") continue;
+    const quoted = offerBookedTotal[offer.id] ?? 0;
+    const paidForOffer = offerPaidTotal[offer.id] ?? 0;
+    openCents += Math.max(0, quoted - paidForOffer);
   }
 
   const known = new Set(categories.map((c) => c.id));
@@ -129,7 +151,7 @@ export function computeBudget(
     plannedCents,
     bookedCents,
     paidCents,
-    openCents: Math.max(0, bookedCents - paidCents),
+    openCents,
     remainingCents: totalBudgetCents === null ? null : totalBudgetCents - plannedCents,
     state: budgetState(plannedCents, totalBudgetCents),
     categories: rows,

@@ -104,8 +104,37 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await page.selectOption('select[name="categoryId"]', { label: "Catering & Essen" });
   await page.fill('input[name="amount"]', "115");
   await page.click('button:has-text("Kinder 50 %, Babys 0 €")');
+  // Live preview shows exact calculation before saving (70*115 + 6*57.50 = 8,395.00 €)
+  await expect(page.getByTestId("live-item-preview")).toContainText("8.395,00");
   await page.click('button[type="submit"]:has-text("Speichern")');
   await expect(page.getByText("Menü & Getränke")).toBeVisible();
+
+  // Add TWO sequential "Nur Erwachsene" items to prove zero state leakage across form opens!
+  await page.click('button:has-text("Position hinzufügen")');
+  await page.fill('input[name="label"]', "Sektempfang");
+  await page.selectOption('select[name="type"]', "per_person");
+  await page.selectOption('select[name="categoryId"]', { label: "Getränke" });
+  await page.fill('input[name="amount"]', "8,50");
+  await page.click('button:has-text("Nur Erwachsene")');
+  await expect(page.getByTestId("live-item-preview")).toContainText("595,00");
+  await page.click('button[type="submit"]:has-text("Speichern")');
+  await expect(page.locator(".sheet-content")).toBeHidden();
+  await expect(page.getByRole("main").getByText("Sektempfang")).toBeVisible();
+  await expect(page.getByRole("main").getByText(/Erwachsener: 70 × 8,50/)).toBeVisible();
+
+  await page.click('button:has-text("Position hinzufügen")');
+  // Verify form opened completely fresh (empty amount, default type flat)
+  await expect(page.locator('input[name="amount"]')).toHaveValue("");
+  await page.fill('input[name="label"]', "Longdrinks ab 21 Uhr");
+  await page.selectOption('select[name="type"]', "per_person");
+  await page.selectOption('select[name="categoryId"]', { label: "Getränke" });
+  await page.fill('input[name="amount"]', "17,50");
+  await page.click('button:has-text("Nur Erwachsene")');
+  await expect(page.getByTestId("live-item-preview")).toContainText("1.225,00");
+  await page.click('button[type="submit"]:has-text("Speichern")');
+  await expect(page.locator(".sheet-content")).toBeHidden();
+  await expect(page.getByRole("main").getByText("Longdrinks ab 21 Uhr")).toBeVisible();
+  await expect(page.getByRole("main").getByText(/Erwachsener: 70 × 17,50/)).toBeVisible();
 
   // Add included (€0) sound system via quick preset
   await page.click('button:has-text("Position hinzufügen")');
@@ -150,7 +179,7 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await expect(page.getByText("Schloss Seeblick")).toBeVisible();
   await expect(page.getByText("Gutshof Sonnental")).toBeVisible();
   await expect(page.getByText("Günstigstes")).toBeVisible();
-  await expect(page.getByText("Nicht enthalten")).toBeVisible();
+  await expect(page.getByText("Nicht enthalten").first()).toBeVisible();
 
   const compareShot = shotPath("comparison-desktop.png");
   if (compareShot) await page.screenshot({ path: compareShot, fullPage: true });
@@ -213,6 +242,13 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
     await page.waitForTimeout(250);
     await page.screenshot({ path: guestsShot, fullPage: true });
   }
+
+  // Verify adding guests automatically switched project headcount to live Guest List (2 Pers. instead of 76!)
+  await page.goto(firstOfferUrl);
+  await expect(page.getByText("Pro Gast (2 Pers.)")).toBeVisible();
+  await expect(page.getByText(/2 Erwachsener — Gästeliste/)).toBeVisible();
+  await expect(page.getByText(/Erwachsener: 2 × 8,50/)).toBeVisible();
+  await expect(page.getByText(/Erwachsener: 2 × 17,50/)).toBeVisible();
 
   // 7. Tasks: reorder via drag handle & tick off a task
   await page.click('a:has-text("Aufgaben")');

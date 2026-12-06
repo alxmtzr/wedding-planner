@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { HeadcountModeBanner } from "@/components/headcount-mode-banner";
 import { BackPill, SectionHeader } from "@/components/ui";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
@@ -45,6 +46,14 @@ export default async function CategoryDetailPage({
       <SectionHeader
         title={category.name}
         action={<NewOfferSheet projectId={id} categoryId={categoryId} t={t} />}
+      />
+
+      <HeadcountModeBanner
+        projectId={id}
+        headcountMode={snap.project.headcountMode}
+        plannedCount={snap.projectHeadcountTotal}
+        guestListCount={snap.guestSummary.expected}
+        t={t}
       />
 
       <CategoryOffersClient

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
+import { HeadcountModeBanner } from "@/components/headcount-mode-banner";
 import { InfoPopover } from "@/components/info-popover";
 import { Card, SectionHeader } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
@@ -67,6 +68,14 @@ export default async function CostsOverviewPage({
           />
         }
         action={<NewCategorySheet projectId={id} t={t} />}
+      />
+
+      <HeadcountModeBanner
+        projectId={id}
+        headcountMode={snap.project.headcountMode}
+        plannedCount={snap.projectHeadcountTotal}
+        guestListCount={snap.guestSummary.expected}
+        t={t}
       />
 
       {/* Budget KPI summary bar */}

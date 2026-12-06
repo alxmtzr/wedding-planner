@@ -5,8 +5,10 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import path from "node:path";
 import { parseMoney } from "@/domain/money";
+import { buildPresetGroupPrices } from "@/domain/headcount";
 import { todayIso } from "@/domain/dates";
 import type {
+  AgeGroup,
   Circle,
   CostItemType,
   HeadcountMode,
@@ -62,6 +64,7 @@ import {
   deleteCategory,
   deleteProject,
   duplicateProject,
+  listAgeGroups,
   listProjects,
   reorderCategories,
   setProjectArchived,
@@ -224,6 +227,15 @@ export async function updateProjectAction(projectId: string, fd: FormData) {
   revalidatePath(`/p/${projectId}`, "layout");
 }
 
+export async function switchHeadcountModeAction(
+  projectId: string,
+  mode: HeadcountMode,
+) {
+  const actor = await requireUser();
+  updateProject(getDb(), actor, projectId, { headcountMode: mode });
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
 export async function duplicateProjectAction(sourceId: string, fd: FormData) {
   const actor = await requireUser();
   const db = getDb();
@@ -380,24 +392,40 @@ export async function deleteOfferAction(projectId: string, categoryId: string, o
   redirect(`/p/${projectId}/costs/${categoryId}`);
 }
 
-function parseItemForm(fd: FormData) {
+function parseItemForm(fd: FormData, projectAgeGroups: readonly Pick<AgeGroup, "id" | "name">[]) {
   const type = (str(fd, "type") || "flat") as CostItemType;
-  const amountCents = parseMoney(str(fd, "amount")) ?? 0;
-  const quantity = Number(str(fd, "quantity").replace(",", ".") || "1") || 1;
-  const percent = Number(str(fd, "percent").replace(",", ".") || "0") || 0;
+  let amountCents = parseMoney(str(fd, "amount")) ?? 0;
+
+  const rawQty = str(fd, "quantity").replace(",", ".");
+  const parsedQty = rawQty === "" ? 1 : Number(rawQty);
+  const quantity = Number.isFinite(parsedQty) && parsedQty >= 0 ? parsedQty : 1;
+
+  const rawPct = str(fd, "percent").replace(",", ".");
+  const parsedPct = rawPct === "" ? 0 : Number(rawPct);
+  const percent = Number.isFinite(parsedPct) && parsedPct >= 0 ? parsedPct : 0;
+
   const percentBaseCategoryIds = fd.getAll("percentBaseCategoryIds").map(String).filter(Boolean);
 
   let groupPrices: Record<string, number> | null = null;
-  if (type === "per_person" && fd.get("useGroupPrices") === "on") {
-    const map: Record<string, number> = {};
-    for (const [key, val] of fd.entries()) {
-      if (key.startsWith("gp_")) {
-        const gid = key.slice(3);
-        const parsed = parseMoney(String(val));
-        if (parsed !== null) map[gid] = parsed;
+  if (type === "per_person") {
+    const mode = str(fd, "perPersonMode");
+    if (mode === "adults_only" || mode === "half_kids") {
+      groupPrices = buildPresetGroupPrices(mode, amountCents, projectAgeGroups);
+    } else if (mode === "custom" || (!mode && fd.get("useGroupPrices") === "on")) {
+      const map: Record<string, number> = {};
+      for (const [key, val] of fd.entries()) {
+        if (key.startsWith("gp_")) {
+          const gid = key.slice(3);
+          const parsed = parseMoney(String(val));
+          if (parsed !== null) map[gid] = parsed;
+        }
+      }
+      groupPrices = map;
+      if (amountCents === 0) {
+        const maxGroupPrice = Math.max(0, ...Object.values(map));
+        if (maxGroupPrice > 0) amountCents = maxGroupPrice;
       }
     }
-    groupPrices = map;
   }
 
   return {
@@ -415,8 +443,9 @@ function parseItemForm(fd: FormData) {
 
 export async function createCostItemAction(projectId: string, offerId: string, fd: FormData) {
   const actor = await requireUser();
-  const parsed = parseItemForm(fd);
-  createCostItem(getDb(), actor, {
+  const db = getDb();
+  const parsed = parseItemForm(fd, listAgeGroups(db, projectId));
+  createCostItem(db, actor, {
     offerId,
     ...parsed,
     isEnabled: true,
@@ -426,8 +455,9 @@ export async function createCostItemAction(projectId: string, offerId: string, f
 
 export async function updateCostItemAction(projectId: string, itemId: string, fd: FormData) {
   const actor = await requireUser();
-  const parsed = parseItemForm(fd);
-  updateCostItem(getDb(), actor, itemId, parsed);
+  const db = getDb();
+  const parsed = parseItemForm(fd, listAgeGroups(db, projectId));
+  updateCostItem(db, actor, itemId, parsed);
   revalidatePath(`/p/${projectId}`, "layout");
 }
 

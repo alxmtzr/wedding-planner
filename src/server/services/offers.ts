@@ -245,7 +245,7 @@ export function createCostItem(db: Db, actor: Actor, input: CostItemInput): stri
         percentBaseCategoryIds: input.percentBaseCategoryIds ?? [],
         groupPrices: input.groupPrices ?? null,
         isOptional: input.isOptional ?? false,
-        isEnabled: input.isEnabled ?? true,
+        isEnabled: input.isOptional ? (input.isEnabled ?? true) : true,
         sortOrder: existing.length,
         createdBy: actor.id,
         updatedBy: actor.id,
@@ -292,7 +292,12 @@ export function updateCostItem(
     values.percentBaseCategoryIds = patch.percentBaseCategoryIds;
   }
   if (patch.groupPrices !== undefined) values.groupPrices = patch.groupPrices;
-  if (patch.isOptional !== undefined) values.isOptional = patch.isOptional;
+  if (patch.isOptional !== undefined) {
+    values.isOptional = patch.isOptional;
+    if (!patch.isOptional && patch.isEnabled === undefined) {
+      values.isEnabled = true;
+    }
+  }
   if (patch.isEnabled !== undefined) values.isEnabled = patch.isEnabled;
 
   db.transaction((tx) => {
