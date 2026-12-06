@@ -283,6 +283,39 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
     }
   }
 
+  // 10. Mobile PWA Pull-to-Refresh touch gesture at top of page
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto(projectUrl);
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    const makeTouch = (y: number) =>
+      new Touch({
+        identifier: 1,
+        target: document.body,
+        clientX: 196,
+        clientY: y,
+        pageX: 196,
+        pageY: y,
+      });
+    document.body.dispatchEvent(
+      new TouchEvent("touchstart", { touches: [makeTouch(120)], bubbles: true }),
+    );
+    document.body.dispatchEvent(
+      new TouchEvent("touchmove", {
+        touches: [makeTouch(280)],
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    document.body.dispatchEvent(
+      new TouchEvent("touchend", { touches: [], bubbles: true }),
+    );
+  });
+  await expect(page.getByTestId("pull-to-refresh")).toHaveAttribute("data-refreshing", "true");
+  await expect(page.getByTestId("pull-to-refresh")).toHaveAttribute("data-refreshing", "false", {
+    timeout: 3000,
+  });
+
   const mobileShot = shotPath("dashboard-mobile.png");
   if (mobileShot) {
     await page.setViewportSize({ width: 393, height: 852 });
