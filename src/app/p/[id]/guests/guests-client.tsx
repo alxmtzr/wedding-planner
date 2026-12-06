@@ -56,6 +56,7 @@ import {
 import { InfoPopover } from "@/components/info-popover";
 import { ComboSelect } from "@/components/combo-select";
 import { Sheet } from "@/components/sheet";
+import { SwipeToDelete } from "@/components/swipe-to-delete";
 import {
   Badge,
   Button,
@@ -595,6 +596,7 @@ function SortableGuestItem({
     <button
       ref={setActivatorNodeRef}
       type="button"
+      data-dnd-handle="true"
       aria-label={handleLabel}
       {...attributes}
       {...listeners}
@@ -910,6 +912,17 @@ export function GuestsClient({
     const subMeta = [g.householdName, g.allergies, g.notes].filter(Boolean).join(" · ");
 
     return (
+      <SwipeToDelete
+        deleteLabel={t.common.delete}
+        ariaLabel={`${t.common.delete} ${g.firstName} ${g.lastName}`.trim()}
+        disabled={pending || selecting || Boolean(activeDragId)}
+        onDelete={() =>
+          startTransition(async () => {
+            setOptimisticGuests(optimisticGuests.filter((x) => x.id !== g.id));
+            await deleteGuestAction(projectId, g.id);
+          })
+        }
+      >
       <div className="px-3.5 py-2.5 sm:px-4 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-3 min-w-0 hover:bg-[var(--surface-subtle)]/45 transition-colors">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {handle}
@@ -1009,6 +1022,7 @@ export function GuestsClient({
           </div>
         </div>
       </div>
+      </SwipeToDelete>
     );
   };
 

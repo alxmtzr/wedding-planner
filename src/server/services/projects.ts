@@ -373,8 +373,13 @@ export function duplicateProject(
           ? tx.select().from(costItems).where(inArray(costItems.offerId, srcOfferIds)).all()
           : [];
 
+      const offerMap = new Map<string, string>();
       for (const o of srcOffers) {
-        const newOfferId = crypto.randomUUID();
+        offerMap.set(o.id, crypto.randomUUID());
+      }
+
+      for (const o of srcOffers) {
+        const newOfferId = offerMap.get(o.id)!;
         const mappedOverride = o.headcountOverride
           ? Object.fromEntries(
               Object.entries(o.headcountOverride)
@@ -397,6 +402,9 @@ export function duplicateProject(
             headcountOverride: mappedOverride,
             contact: o.contact,
             notes: o.notes,
+            venueOfferIds: o.venueOfferIds
+              .map((vid) => offerMap.get(vid))
+              .filter((vid): vid is string => Boolean(vid)),
             createdBy: actor.id,
             updatedBy: actor.id,
           })
@@ -426,6 +434,8 @@ export function duplicateProject(
               groupPrices: mappedGroupPrices,
               isOptional: item.isOptional,
               isEnabled: item.isEnabled,
+              isExternal: item.isExternal,
+              vendorOrigin: item.vendorOrigin,
               sortOrder: item.sortOrder,
               createdBy: actor.id,
               updatedBy: actor.id,

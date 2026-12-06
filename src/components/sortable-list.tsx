@@ -93,6 +93,7 @@ function SortableRow({
     <button
       ref={setActivatorNodeRef}
       type="button"
+      data-dnd-handle="true"
       aria-label={handleLabel}
       {...attributes}
       {...listeners}

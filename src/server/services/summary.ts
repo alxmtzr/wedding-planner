@@ -6,6 +6,11 @@ import { resolveHeadcount, totalHeadcount } from "@/domain/headcount";
 import { computeOffer, type OfferTotals } from "@/domain/offer";
 import { upcomingPayments, upcomingTasks } from "@/domain/schedule";
 import type { Headcount } from "@/domain/types";
+import {
+  buildVenuePackage,
+  findVenueCategoryId,
+  type VenuePackageSummary,
+} from "@/domain/venue-package";
 import { listAuditFeed, type AuditFeedItem } from "../audit";
 import { listUsers } from "../auth";
 import type { Db } from "../db/client";
@@ -26,6 +31,8 @@ export interface ProjectSnapshot {
   project: NonNullable<ReturnType<typeof getProject>>;
   ageGroups: ReturnType<typeof listAgeGroups>;
   categories: ReturnType<typeof listCategories>;
+  venueCategoryId: string | null;
+  venuePackages: Record<string, VenuePackageSummary>;
   projectHeadcount: Headcount;
   projectHeadcountTotal: number;
   offers: ComputedOffer[];
@@ -80,6 +87,34 @@ export function getProjectSnapshot(
     return { offer, items, payments, headcount: hc, totals };
   });
 
+  const venueCategoryId = findVenueCategoryId(categories);
+  const venuePackages: Record<string, VenuePackageSummary> = {};
+  if (venueCategoryId) {
+    for (const vo of computedOffers) {
+      if (vo.offer.categoryId !== venueCategoryId) continue;
+      const linked = computedOffers
+        .filter(
+          (eo) =>
+            eo.offer.categoryId !== venueCategoryId &&
+            eo.offer.venueOfferIds.includes(vo.offer.id),
+        )
+        .map((eo) => ({
+          id: eo.offer.id,
+          categoryId: eo.offer.categoryId,
+          vendorName: eo.offer.vendorName,
+          status: eo.offer.status,
+          isSelected: eo.offer.isSelected,
+          totals: eo.totals,
+        }));
+      venuePackages[vo.offer.id] = buildVenuePackage(
+        vo.offer.id,
+        vo.items,
+        vo.totals,
+        linked,
+      );
+    }
+  }
+
   const budget = computeBudget(
     project.totalBudgetCents,
     categories.map((c) => ({ id: c.id, budgetCents: c.budgetCents })),
@@ -88,6 +123,7 @@ export function getProjectSnapshot(
       categoryId: co.offer.categoryId,
       status: co.offer.status,
       isSelected: co.offer.isSelected,
+      venueOfferIds: co.offer.venueOfferIds,
       byCategory: co.totals.byCategory,
     })),
     allPayments.map((p) => ({
@@ -107,6 +143,8 @@ export function getProjectSnapshot(
     project,
     ageGroups,
     categories,
+    venueCategoryId,
+    venuePackages,
     projectHeadcount,
     projectHeadcountTotal: totalHeadcount(projectHeadcount),
     offers: computedOffers,

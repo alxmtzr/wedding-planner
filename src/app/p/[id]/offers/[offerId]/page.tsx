@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, Star } from "lucide-react";
+import { AlertTriangle, Building2, Star } from "lucide-react";
 import { HeadcountModeBanner } from "@/components/headcount-mode-banner";
 import { BackPill, Badge, Card, SectionHeader } from "@/components/ui";
 import { formatMoney } from "@/domain/money";
@@ -8,7 +9,11 @@ import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
 import { requireUser } from "@/server/session";
 import { getProjectSnapshot } from "@/server/services/summary";
-import { EditOfferSheet, OfferItemsAndPaymentsClient } from "./offer-detail-client";
+import {
+  EditOfferSheet,
+  OfferItemsAndPaymentsClient,
+  type LinkedExternalOfferView,
+} from "./offer-detail-client";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +33,69 @@ export default async function OfferDetailPage({
   const category = snap.categories.find((c) => c.id === co.offer.categoryId);
   const { locale, t } = await getServerI18n();
 
+  const isVenueOffer = snap.venueCategoryId === co.offer.categoryId;
+  const venuePkg = isVenueOffer ? snap.venuePackages[co.offer.id] : undefined;
+
+  const venueOffers = snap.venueCategoryId
+    ? snap.offers.filter(
+        (o) =>
+          o.offer.categoryId === snap.venueCategoryId && o.offer.status !== "rejected",
+      )
+    : [];
+  const venueOptions = venueOffers.map((vo) => ({
+    id: vo.offer.id,
+    vendorName: vo.offer.vendorName,
+  }));
+  const venueNameById = new Map(venueOffers.map((vo) => [vo.offer.id, vo.offer.vendorName]));
+
+  const catNameById = new Map(snap.categories.map((c) => [c.id, c.name]));
+
+  const linkedExternalOffers: LinkedExternalOfferView[] = isVenueOffer
+    ? snap.offers
+        .filter(
+          (eo) =>
+            eo.offer.categoryId !== snap.venueCategoryId &&
+            eo.offer.venueOfferIds.includes(co.offer.id) &&
+            eo.offer.status !== "rejected" &&
+            (eo.offer.isSelected || eo.offer.status === "booked"),
+        )
+        .map((eo) => ({
+          id: eo.offer.id,
+          vendorName: eo.offer.vendorName,
+          categoryName: catNameById.get(eo.offer.categoryId) ?? "",
+          status: eo.offer.status,
+          isSelected: eo.offer.isSelected,
+          totalCents: eo.totals.totalCents,
+        }))
+    : [];
+
+  // Categories covered by sibling venues that are not yet covered on this venue package
+  const missingComparisonCategories =
+    isVenueOffer && venueOffers.length >= 2
+      ? (() => {
+          const siblingCovered = new Set<string>();
+          for (const vo of venueOffers) {
+            if (vo.offer.id === co.offer.id) continue;
+            const p = snap.venuePackages[vo.offer.id];
+            const byCat = p ? p.mergedTotals.byCategory : vo.totals.byCategory;
+            for (const cid of Object.keys(byCat)) {
+              if (cid !== snap.venueCategoryId) siblingCovered.add(cid);
+            }
+          }
+          const myCovered = new Set(
+            Object.keys(venuePkg ? venuePkg.mergedTotals.byCategory : co.totals.byCategory),
+          );
+          return snap.categories
+            .filter(
+              (c) =>
+                c.id !== snap.venueCategoryId &&
+                siblingCovered.has(c.id) &&
+                !myCovered.has(c.id),
+            )
+            .map((c) => ({ id: c.id, name: c.name }));
+        })()
+      : [];
+
   const itemAmounts = Object.fromEntries(
     co.totals.items.map((r) => [r.itemId, { amountCents: r.amountCents, counted: r.counted }]),
   );
@@ -43,10 +111,13 @@ export default async function OfferDetailPage({
     .map((ag) => `${co.headcount[ag.id]} ${ag.name}`)
     .join(" · ");
 
+  const heroTotalCents = venuePkg ? venuePkg.packageTotalCents : co.totals.totalCents;
+  const heroPerGuestCents = venuePkg ? venuePkg.packagePerGuestCents : co.totals.perGuestCents;
+
   return (
     <div className="space-y-5 min-w-0">
-      <BackPill href={`/p/${id}/costs/${co.offer.categoryId}`}>
-        {category?.name ?? t.costs.title}
+      <BackPill href={isVenueOffer ? `/p/${id}/costs` : `/p/${id}/costs/${co.offer.categoryId}`}>
+        {isVenueOffer ? t.costs.title : (category?.name ?? t.costs.title)}
       </BackPill>
 
       <SectionHeader
@@ -55,6 +126,8 @@ export default async function OfferDetailPage({
           <EditOfferSheet
             projectId={id}
             offer={co.offer}
+            isVenueOffer={isVenueOffer}
+            venues={venueOptions}
             ageGroups={snap.ageGroups}
             projectHeadcount={snap.projectHeadcount}
             projectHeadcountTotal={snap.projectHeadcountTotal}
@@ -72,16 +145,31 @@ export default async function OfferDetailPage({
         t={t}
       />
 
-      {/* Offer Totals Hero Card */}
+      {/* Offer / Venue Package Totals Hero Card */}
       <Card className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1 min-w-0">
-          <p className="text-xs font-medium text-[var(--muted)]">{t.costs.total}</p>
-          <p className="text-[32px] leading-tight font-semibold tracking-[-0.028em] tabular">
-            {formatMoney(co.totals.totalCents, locale)}
+          <p className="text-xs font-medium text-[var(--muted)]">
+            {isVenueOffer ? t.costs.packageTotal : t.costs.total}
           </p>
-          {co.totals.perGuestCents !== null ? (
+          <p className="text-[32px] leading-tight font-semibold tracking-[-0.028em] tabular">
+            {formatMoney(heroTotalCents, locale)}
+          </p>
+          {venuePkg && venuePkg.externalTotalCents > 0 ? (
             <p className="text-xs text-[var(--muted)] tabular break-words">
-              {formatMoney(co.totals.perGuestCents, locale)} ·{" "}
+              {tr(t.costs.venueOfferPart, {
+                amount: formatMoney(venuePkg.venueDirectCents, locale),
+              })}{" "}
+              ·{" "}
+              <span className="text-[var(--accent)] font-medium">
+                {tr(t.costs.externalPart, {
+                  amount: formatMoney(venuePkg.externalTotalCents, locale),
+                })}
+              </span>
+            </p>
+          ) : null}
+          {heroPerGuestCents !== null ? (
+            <p className="text-xs text-[var(--muted)] tabular break-words">
+              {formatMoney(heroPerGuestCents, locale)} ·{" "}
               {tr(t.costs.perGuest, { count: co.totals.headcount })}
             </p>
           ) : null}
@@ -104,6 +192,24 @@ export default async function OfferDetailPage({
           >
             {t.costs.statuses[co.offer.status]}
           </Badge>
+          {!isVenueOffer ? (
+            co.offer.venueOfferIds.length > 0 ? (
+              co.offer.venueOfferIds.map((vid) => {
+                const vName = venueNameById.get(vid);
+                if (!vName) return null;
+                return (
+                  <Link key={vid} href={`/p/${id}/offers/${vid}`}>
+                    <Badge tone="warn">
+                      <Building2 className="h-3 w-3" />
+                      {vName}
+                    </Badge>
+                  </Link>
+                );
+              })
+            ) : (
+              <Badge>{t.costs.venueScopeGeneralBadge}</Badge>
+            )
+          ) : null}
           {co.offer.rating ? (
             <Badge tone="warn">
               <Star className="h-3 w-3 fill-current" />
@@ -167,9 +273,12 @@ export default async function OfferDetailPage({
       <OfferItemsAndPaymentsClient
         projectId={id}
         offer={co.offer}
-        offerTotalCents={co.totals.totalCents}
+        isVenueOffer={isVenueOffer}
+        offerTotalCents={venuePkg ? venuePkg.venueDirectCents : co.totals.totalCents}
         items={co.items}
         itemAmounts={itemAmounts}
+        linkedExternalOffers={linkedExternalOffers}
+        missingComparisonCategories={missingComparisonCategories}
         payments={co.payments}
         categories={snap.categories.map((c) => ({ id: c.id, name: c.name }))}
         ageGroups={snap.ageGroups}

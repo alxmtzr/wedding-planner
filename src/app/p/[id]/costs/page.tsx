@@ -1,15 +1,22 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Building2, Columns2 } from "lucide-react";
 import { HeadcountModeBanner } from "@/components/headcount-mode-banner";
 import { InfoPopover } from "@/components/info-popover";
 import { Card, SectionHeader } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
 import { formatMoney } from "@/domain/money";
+import { collectCategoryVenueItems } from "@/domain/venue-package";
 import { tr } from "@/i18n";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
 import { requireUser } from "@/server/session";
 import { getProjectSnapshot } from "@/server/services/summary";
+import {
+  CategoryOffersClient,
+  NewOfferSheet,
+  type OfferSummaryItem,
+} from "./[categoryId]/category-offers-client";
 import { CostsCategoriesClient, type CategoryRowView } from "./costs-categories-client";
 import { NewCategorySheet } from "./new-category-sheet";
 
@@ -33,18 +40,115 @@ export default async function CostsOverviewPage({
     .map((o) => catNameById.get(o.categoryId) ?? o.categoryId)
     .join(", ");
 
+  const venueCatId = snap.venueCategoryId;
+  const venueComputedOffers = venueCatId
+    ? snap.offers.filter((o) => o.offer.categoryId === venueCatId)
+    : [];
+
+  // Discover all categories covered by ANY non-rejected venue package so each venue card can highlight gaps.
+  const allVenueCoveredCatIds = new Set<string>();
+  for (const vo of venueComputedOffers) {
+    if (vo.offer.status === "rejected") continue;
+    const pkg = snap.venuePackages[vo.offer.id];
+    const byCat = pkg ? pkg.mergedTotals.byCategory : vo.totals.byCategory;
+    for (const cid of Object.keys(byCat)) {
+      if (cid !== venueCatId) allVenueCoveredCatIds.add(cid);
+    }
+  }
+
+  const venueSummaryItems: OfferSummaryItem[] = venueComputedOffers.map((vo) => {
+    const pkg = snap.venuePackages[vo.offer.id];
+    const merged = pkg ? pkg.mergedTotals : vo.totals;
+    const coveredIds = Object.keys(merged.byCategory);
+    const coveredCategoryNames = snap.categories
+      .filter((c) => c.id !== venueCatId && coveredIds.includes(c.id))
+      .map((c) => c.name);
+    const missingCategoryNames =
+      venueComputedOffers.length >= 2 && vo.offer.status !== "rejected"
+        ? snap.categories
+            .filter(
+              (c) =>
+                c.id !== venueCatId &&
+                allVenueCoveredCatIds.has(c.id) &&
+                !coveredIds.includes(c.id),
+            )
+            .map((c) => c.name)
+        : [];
+    const linkedCount = snap.offers.filter(
+      (eo) =>
+        eo.offer.categoryId !== venueCatId &&
+        eo.offer.venueOfferIds.includes(vo.offer.id) &&
+        eo.offer.status !== "rejected",
+    ).length;
+
+    return {
+      id: vo.offer.id,
+      vendorName: vo.offer.vendorName,
+      status: vo.offer.status,
+      isSelected: vo.offer.isSelected,
+      rating: vo.offer.rating,
+      capacity: vo.offer.capacity,
+      totalCents: pkg ? pkg.packageTotalCents : vo.totals.totalCents,
+      venueDirectCents: pkg ? pkg.venueDirectCents : vo.totals.totalCents,
+      externalTotalCents: pkg ? pkg.externalTotalCents : 0,
+      perGuestCents: pkg ? pkg.packagePerGuestCents : vo.totals.perGuestCents,
+      headcount: vo.totals.headcount,
+      overCapacity: vo.totals.overCapacity,
+      itemCount: vo.items.length + linkedCount,
+      coveredCategoryNames,
+      missingCategoryNames,
+    };
+  });
+
+  const venueInputsForCollection = venueComputedOffers.map((vo) => ({
+    id: vo.offer.id,
+    vendorName: vo.offer.vendorName,
+    status: vo.offer.status,
+    isSelected: vo.offer.isSelected,
+    items: vo.items,
+    totals: vo.totals,
+  }));
+
   const rows: CategoryRowView[] = snap.categories.map((cat) => {
     const catOffers = snap.offers.filter((o) => o.offer.categoryId === cat.id);
     const activeOffer = catOffers.find((o) => isActiveOffer(o.offer));
+    const venueContribs =
+      cat.id !== venueCatId
+        ? collectCategoryVenueItems(cat.id, venueInputsForCollection)
+        : [];
+    const activeVenueContrib = venueContribs.find((vc) =>
+      isActiveOffer({ status: vc.status, isSelected: vc.isSelected }),
+    );
     const cb = catBudgetById.get(cat.id);
+
+    let subtitle = t.costs.noOffersYet;
+    if (activeOffer && activeVenueContrib) {
+      subtitle = `${activeOffer.offer.vendorName} + ${activeVenueContrib.venueName}`;
+    } else if (activeOffer) {
+      subtitle = `${activeOffer.offer.vendorName} · ${t.costs.statuses[activeOffer.offer.status]}`;
+    } else if (activeVenueContrib) {
+      subtitle = tr(t.costs.inVenueSubtitle, {
+        venue: activeVenueContrib.venueName,
+        amount: formatMoney(activeVenueContrib.totalCents, locale, false),
+      });
+    } else if (catOffers.length > 0) {
+      subtitle = catOffers.map((o) => o.offer.vendorName).join(" · ");
+    } else if (venueContribs.length === 1) {
+      subtitle = tr(t.costs.inVenueSubtitle, {
+        venue: venueContribs[0].venueName,
+        amount: formatMoney(venueContribs[0].totalCents, locale, false),
+      });
+    } else if (venueContribs.length > 1) {
+      subtitle = venueContribs.map((vc) => vc.venueName).join(" · ");
+    }
+
     return {
       id: cat.id,
       name: cat.name,
       icon: cat.icon,
       offerCount: catOffers.length,
-      subtitle: activeOffer
-        ? `${activeOffer.offer.vendorName} · ${t.costs.statuses[activeOffer.offer.status]}`
-        : t.costs.noOffersYet,
+      venueCount: venueContribs.length,
+      subtitle,
       plannedCents: cb?.plannedCents ?? 0,
       budgetCents: cat.budgetCents,
       state: cb?.state ?? "none",
@@ -149,12 +253,64 @@ export default async function CostsOverviewPage({
         </Card>
       ) : null}
 
-      <CostsCategoriesClient
-        projectId={id}
-        initialCategories={rows}
-        locale={locale}
-        t={t}
-      />
+      {/* 1. Primary Location-Centric Hub & Side-by-Side Comparison */}
+      {venueCatId ? (
+        <section className="space-y-3.5 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold tracking-tight inline-flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-[var(--accent)] shrink-0" />
+                <span>{t.costs.tabLocations}</span>
+              </h2>
+              <p className="text-xs text-[var(--muted)] mt-0.5 leading-relaxed">
+                {t.costs.locationsSubtitle}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {venueSummaryItems.length >= 2 ? (
+                <Link
+                  href={`/p/${id}/costs/compare?categoryId=${venueCatId}`}
+                  className="pressable min-h-9 px-3.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--accent)]/16"
+                >
+                  <Columns2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>{t.costs.compareLocations}</span>
+                </Link>
+              ) : null}
+              <NewOfferSheet
+                projectId={id}
+                categoryId={venueCatId}
+                isVenueCategory
+                t={t}
+              />
+            </div>
+          </div>
+
+          <CategoryOffersClient
+            projectId={id}
+            categoryId={venueCatId}
+            isVenueCategory
+            offers={venueSummaryItems}
+            hideCompareToolbar
+            locale={locale}
+            t={t}
+          />
+        </section>
+      ) : null}
+
+      {/* 2. All Cost Categories (including items contributed by Venues + venue-independent expenses) */}
+      <section className="space-y-3 min-w-0">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="text-base font-semibold tracking-tight">
+            {t.costs.tabCategories}
+          </h2>
+        </div>
+        <CostsCategoriesClient
+          projectId={id}
+          initialCategories={rows}
+          locale={locale}
+          t={t}
+        />
+      </section>
     </div>
   );
 }

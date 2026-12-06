@@ -1,13 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowRight,
+  Building2,
   Check,
   Edit3,
   Globe,
   Mail,
   Phone,
   Plus,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { useOptimistic, useState, useTransition } from "react";
@@ -28,6 +32,7 @@ import { ComboSelect } from "@/components/combo-select";
 import { InfoPopover } from "@/components/info-popover";
 import { Sheet } from "@/components/sheet";
 import { SortableList } from "@/components/sortable-list";
+import { SwipeToDelete } from "@/components/swipe-to-delete";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
 import {
   buildPresetGroupPrices,
@@ -43,6 +48,15 @@ import type { Contact } from "@/server/db/schema";
 interface CategoryOption {
   id: string;
   name: string;
+}
+
+export interface LinkedExternalOfferView {
+  id: string;
+  vendorName: string;
+  categoryName: string;
+  status: OfferStatus;
+  isSelected: boolean;
+  totalCents: number;
 }
 
 export function describeCostItemFormula(
@@ -102,6 +116,9 @@ export function CostItemFormSheet({
   projectId,
   offerId,
   defaultCategoryId,
+  defaultExternal = false,
+  defaultLabel = "",
+  isVenueOffer = false,
   categories,
   ageGroups,
   headcount,
@@ -114,6 +131,9 @@ export function CostItemFormSheet({
   projectId: string;
   offerId: string;
   defaultCategoryId: string;
+  defaultExternal?: boolean;
+  defaultLabel?: string;
+  isVenueOffer?: boolean;
   categories: CategoryOption[];
   ageGroups: AgeGroup[];
   headcount: Headcount;
@@ -131,18 +151,27 @@ export function CostItemFormSheet({
     setOpen(nextOpen);
   };
 
+  const sheetTitle = existing
+    ? t.common.edit
+    : defaultExternal
+      ? t.costs.addExternalItem
+      : t.costs.addItem;
+
   return (
     <Sheet
       open={open}
       onOpenChange={handleOpenChange}
-      title={existing ? t.common.edit : t.costs.addItem}
+      title={sheetTitle}
       trigger={trigger}
     >
       <CostItemFormBody
-        key={`${existing?.id ?? "new"}-${sessionKey}`}
+        key={`${existing?.id ?? "new"}-${defaultExternal ? "ext" : "int"}-${defaultCategoryId}-${sessionKey}`}
         projectId={projectId}
         offerId={offerId}
         defaultCategoryId={defaultCategoryId}
+        defaultExternal={defaultExternal}
+        defaultLabel={defaultLabel}
+        isVenueOffer={isVenueOffer}
         categories={categories}
         ageGroups={ageGroups}
         headcount={headcount}
@@ -160,6 +189,9 @@ function CostItemFormBody({
   projectId,
   offerId,
   defaultCategoryId,
+  defaultExternal,
+  defaultLabel,
+  isVenueOffer,
   categories,
   ageGroups,
   headcount,
@@ -172,6 +204,9 @@ function CostItemFormBody({
   projectId: string;
   offerId: string;
   defaultCategoryId: string;
+  defaultExternal: boolean;
+  defaultLabel: string;
+  isVenueOffer: boolean;
   categories: CategoryOption[];
   ageGroups: AgeGroup[];
   headcount: Headcount;
@@ -181,10 +216,14 @@ function CostItemFormBody({
   t: Dictionary;
   onClose: () => void;
 }) {
-  const [label, setLabel] = useState(existing?.label ?? "");
+  const [label, setLabel] = useState(existing?.label ?? defaultLabel);
   const [selectedCategoryId, setSelectedCategoryId] = useState(
     existing?.categoryId ?? defaultCategoryId,
   );
+  const [isExternal, setIsExternal] = useState(
+    existing ? Boolean(existing.isExternal) : defaultExternal,
+  );
+  const [vendorOrigin, setVendorOrigin] = useState(existing?.vendorOrigin ?? "");
   const [includedFree, setIncludedFree] = useState(
     Boolean(existing && existing.type === "flat" && existing.amountCents === 0),
   );
@@ -310,6 +349,8 @@ function CostItemFormBody({
     groupPrices: draftGroupPrices,
     isOptional: false,
     isEnabled: true,
+    isExternal,
+    vendorOrigin,
   };
 
   const previewOffer = computeOffer(
@@ -365,27 +406,62 @@ function CostItemFormBody({
         autoFocus
       />
 
-      <div className="flex items-center justify-between gap-2 rounded-2xl glass-inset px-3.5 py-2.5">
-        <label className="flex items-center gap-2.5 text-sm font-medium cursor-pointer min-w-0">
-          <input
-            type="checkbox"
-            checked={includedFree}
-            onChange={(e) => {
-              const checked = e.target.checked;
-              setIncludedFree(checked);
-              if (checked) {
-                setType("flat");
-                setUnitPrice("0");
-              } else if (unitPrice === "0") {
-                setUnitPrice("");
-              }
-            }}
-            className="check-ok shrink-0"
-          />
-          <span className="truncate">{t.costs.includedToggle}</span>
-        </label>
-        <InfoPopover title={t.help.includedToggleTitle} text={t.help.includedToggle} />
-      </div>
+      {isVenueOffer ? (
+        <div className="rounded-2xl glass-inset p-3.5 space-y-2.5">
+          <label className="flex items-center gap-2.5 text-sm font-medium cursor-pointer min-w-0">
+            <input
+              type="checkbox"
+              name="isExternal"
+              checked={isExternal}
+              onChange={(e) => {
+                setIsExternal(e.target.checked);
+                if (e.target.checked && includedFree) {
+                  setIncludedFree(false);
+                  if (unitPrice === "0") setUnitPrice("");
+                }
+              }}
+              className="shrink-0"
+            />
+            <span className="break-words">{t.costs.externalItemToggle}</span>
+          </label>
+          {isExternal ? (
+            <div className="animate-expand pt-1">
+              <Input
+                name="vendorOrigin"
+                label={t.costs.externalVendorLabel}
+                placeholder={t.costs.externalVendorPlaceholder}
+                value={vendorOrigin}
+                onChange={(e) => setVendorOrigin(e.target.value)}
+                className="bg-[var(--surface-solid)]"
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {!isExternal ? (
+        <div className="flex items-center justify-between gap-2 rounded-2xl glass-inset px-3.5 py-2.5">
+          <label className="flex items-center gap-2.5 text-sm font-medium cursor-pointer min-w-0">
+            <input
+              type="checkbox"
+              checked={includedFree}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setIncludedFree(checked);
+                if (checked) {
+                  setType("flat");
+                  setUnitPrice("0");
+                } else if (unitPrice === "0") {
+                  setUnitPrice("");
+                }
+              }}
+              className="check-ok shrink-0"
+            />
+            <span className="truncate">{t.costs.includedToggle}</span>
+          </label>
+          <InfoPopover title={t.help.includedToggleTitle} text={t.help.includedToggle} />
+        </div>
+      ) : null}
 
       {includedFree ? (
         <>
@@ -689,6 +765,8 @@ function CostItemFormBody({
 export function EditOfferSheet({
   projectId,
   offer,
+  isVenueOffer = false,
+  venues = [],
   ageGroups,
   projectHeadcount,
   projectHeadcountTotal,
@@ -706,9 +784,12 @@ export function EditOfferSheet({
     cons: string[];
     capacity: number | null;
     headcountOverride: Record<string, number> | null;
+    venueOfferIds: string[];
     contact: Contact;
     notes: string;
   };
+  isVenueOffer?: boolean;
+  venues?: { id: string; vendorName: string }[];
   ageGroups: AgeGroup[];
   projectHeadcount: Headcount;
   projectHeadcountTotal: number;
@@ -738,6 +819,8 @@ export function EditOfferSheet({
         key={`${offer.id}-${sessionKey}`}
         projectId={projectId}
         offer={offer}
+        isVenueOffer={isVenueOffer}
+        venues={venues}
         ageGroups={ageGroups}
         projectHeadcount={projectHeadcount}
         projectHeadcountTotal={projectHeadcountTotal}
@@ -751,6 +834,8 @@ export function EditOfferSheet({
 function EditOfferFormBody({
   projectId,
   offer,
+  isVenueOffer,
+  venues,
   ageGroups,
   projectHeadcount,
   projectHeadcountTotal,
@@ -769,9 +854,12 @@ function EditOfferFormBody({
     cons: string[];
     capacity: number | null;
     headcountOverride: Record<string, number> | null;
+    venueOfferIds: string[];
     contact: Contact;
     notes: string;
   };
+  isVenueOffer: boolean;
+  venues: { id: string; vendorName: string }[];
   ageGroups: AgeGroup[];
   projectHeadcount: Headcount;
   projectHeadcountTotal: number;
@@ -779,6 +867,14 @@ function EditOfferFormBody({
   onClose: () => void;
 }) {
   const [useOverride, setUseOverride] = useState(Boolean(offer.headcountOverride));
+  const [scopeSpecific, setScopeSpecific] = useState(offer.venueOfferIds.length > 0);
+  const [selectedVenues, setSelectedVenues] = useState<string[]>(offer.venueOfferIds);
+
+  const toggleVenue = (vid: string, checked: boolean) => {
+    setSelectedVenues((prev) =>
+      checked ? [...prev, vid] : prev.filter((x) => x !== vid),
+    );
+  };
 
   return (
     <form
@@ -822,6 +918,67 @@ function EditOfferFormBody({
           defaultValue={offer.capacity ?? ""}
         />
       </div>
+
+      {!isVenueOffer && venues.length > 0 ? (
+        <div className="rounded-2xl glass-inset p-3.5 space-y-2.5">
+          <input type="hidden" name="venueScopePresent" value="1" />
+          <p className="text-xs font-medium text-[var(--muted)]">
+            {t.costs.venueScopeLabel}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setScopeSpecific(false);
+                setSelectedVenues([]);
+              }}
+              className={`pressable px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
+                !scopeSpecific
+                  ? "btn-primary-glass text-white"
+                  : "btn-secondary-glass text-[var(--foreground)]"
+              }`}
+            >
+              {t.costs.venueScopeAll}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setScopeSpecific(true);
+                if (selectedVenues.length === 0 && venues[0]) {
+                  setSelectedVenues([venues[0].id]);
+                }
+              }}
+              className={`pressable px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
+                scopeSpecific
+                  ? "btn-primary-glass text-white"
+                  : "btn-secondary-glass text-[var(--foreground)]"
+              }`}
+            >
+              {t.costs.venueScopeSpecific}
+            </button>
+          </div>
+          {scopeSpecific ? (
+            <div className="animate-expand flex flex-wrap gap-2 pt-1">
+              {venues.map((v) => (
+                <label
+                  key={v.id}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--surface-solid)] border border-[var(--glass-border)] text-xs font-medium cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    name="venueOfferIds"
+                    value={v.id}
+                    checked={selectedVenues.includes(v.id)}
+                    onChange={(e) => toggleVenue(v.id, e.target.checked)}
+                  />
+                  <Building2 className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                  <span>{v.vendorName}</span>
+                </label>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="flex items-center justify-between gap-2 rounded-2xl glass-inset px-3.5 py-2.5">
         <label className="flex items-center gap-2.5 text-sm cursor-pointer min-w-0">
@@ -946,9 +1103,12 @@ function EditOfferFormBody({
 export function OfferItemsAndPaymentsClient({
   projectId,
   offer,
+  isVenueOffer = false,
   offerTotalCents,
   items,
   itemAmounts,
+  linkedExternalOffers = [],
+  missingComparisonCategories = [],
   payments,
   categories,
   ageGroups,
@@ -964,9 +1124,12 @@ export function OfferItemsAndPaymentsClient({
     isSelected: boolean;
     contact: Contact;
   };
+  isVenueOffer?: boolean;
   offerTotalCents: number;
   items: CostItem[];
   itemAmounts: Record<string, { amountCents: number; counted: boolean }>;
+  linkedExternalOffers?: LinkedExternalOfferView[];
+  missingComparisonCategories?: CategoryOption[];
   payments: {
     id: string;
     label: string;
@@ -987,14 +1150,41 @@ export function OfferItemsAndPaymentsClient({
 
   const catName = new Map(categories.map((c) => [c.id, c.name]));
 
-  const handleReorderItems = (next: CostItem[]) => {
+  const directItems = isVenueOffer
+    ? orderedItems.filter((i) => !i.isExternal)
+    : orderedItems;
+  const inlineExternalItems = isVenueOffer
+    ? orderedItems.filter((i) => Boolean(i.isExternal))
+    : [];
+
+  const handleReorderDirect = (nextDirect: CostItem[]) => {
+    const combined = isVenueOffer ? [...nextDirect, ...inlineExternalItems] : nextDirect;
     startTransition(async () => {
-      setOptimisticItems(next);
+      setOptimisticItems(combined);
       await reorderCostItemsAction(
         projectId,
         offer.id,
-        next.map((x) => x.id),
+        combined.map((x) => x.id),
       );
+    });
+  };
+
+  const handleReorderExternal = (nextExternal: CostItem[]) => {
+    const combined = [...directItems, ...nextExternal];
+    startTransition(async () => {
+      setOptimisticItems(combined);
+      await reorderCostItemsAction(
+        projectId,
+        offer.id,
+        combined.map((x) => x.id),
+      );
+    });
+  };
+
+  const handleDeleteItem = (itemId: string) => {
+    startTransition(async () => {
+      setOptimisticItems(orderedItems.filter((i) => i.id !== itemId));
+      await deleteCostItemAction(projectId, itemId);
     });
   };
 
@@ -1005,6 +1195,105 @@ export function OfferItemsAndPaymentsClient({
 
   const scheduledSumCents = payments.reduce((acc, p) => acc + p.amountCents, 0);
   const paymentDiffCents = scheduledSumCents - offerTotalCents;
+
+  const defaultExternalCategoryId =
+    missingComparisonCategories[0]?.id ??
+    categories.find((c) => c.id !== offer.categoryId)?.id ??
+    offer.categoryId;
+
+  const renderItemRow = (item: CostItem, handle: React.ReactNode) => {
+    const res = itemAmounts[item.id] ?? { amountCents: 0, counted: true };
+    return (
+      <SwipeToDelete
+        deleteLabel={t.common.delete}
+        ariaLabel={`${t.common.delete} ${item.label}`}
+        disabled={pending}
+        onDelete={() => handleDeleteItem(item.id)}
+      >
+        <div
+          className={`py-3.5 px-1 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0 transition-opacity duration-200 ${
+            !res.counted ? "opacity-45" : ""
+          }`}
+        >
+          <div className="flex items-start gap-2 min-w-0 flex-1 basis-52">
+            {handle}
+            <div className="min-w-0 space-y-1 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-sm font-medium break-words">{item.label}</span>
+                <Badge>{catName.get(item.categoryId) ?? ""}</Badge>
+                {item.isExternal ? (
+                  <Badge tone="warn">
+                    {item.vendorOrigin
+                      ? `${t.costs.externalBadge} · ${item.vendorOrigin}`
+                      : t.costs.externalBadge}
+                  </Badge>
+                ) : null}
+                {item.isOptional ? (
+                  <Badge tone="accent">{t.common.optional}</Badge>
+                ) : null}
+              </div>
+              <p className="text-xs text-[var(--muted)] tabular break-words">
+                {describeCostItemFormula(item, ageGroups, headcount, locale, t)}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 ml-auto">
+            {item.isOptional ? (
+              <input
+                type="checkbox"
+                checked={item.isEnabled}
+                aria-label={`Toggle ${item.label}`}
+                disabled={pending}
+                onChange={(e) =>
+                  startTransition(() =>
+                    toggleCostItemEnabledAction(projectId, item.id, e.target.checked),
+                  )
+                }
+              />
+            ) : null}
+
+            {item.type !== "discount" && res.amountCents === 0 ? (
+              <span className="text-right">
+                <Badge tone="ok">{t.costs.includedNoExtra}</Badge>
+              </span>
+            ) : (
+              <span
+                className={`text-sm font-semibold tabular text-right ${
+                  res.amountCents < 0 ? "text-[var(--ok)]" : ""
+                }`}
+              >
+                {formatMoney(res.amountCents, locale)}
+              </span>
+            )}
+
+            <CostItemFormSheet
+              projectId={projectId}
+              offerId={offer.id}
+              defaultCategoryId={offer.categoryId}
+              isVenueOffer={isVenueOffer}
+              categories={categories}
+              ageGroups={ageGroups}
+              headcount={headcount}
+              allItems={orderedItems}
+              locale={locale}
+              existing={item}
+              t={t}
+              trigger={
+                <button
+                  type="button"
+                  aria-label={t.common.edit}
+                  className="pressable p-1.5 rounded-full text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                </button>
+              }
+            />
+          </div>
+        </div>
+      </SwipeToDelete>
+    );
+  };
 
   return (
     <div className="space-y-6 min-w-0">
@@ -1038,17 +1327,22 @@ export function OfferItemsAndPaymentsClient({
         </div>
       ) : null}
 
-      {/* Cost Items card with Drag & Drop */}
+      {/* 1. Direct Cost Items card with Drag & Drop + Swipe-to-Delete */}
       <Card className="p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <h2 className="text-base font-semibold tracking-tight">{t.costs.itemsTitle}</h2>
-            <InfoPopover title={t.help.itemCategoryTitle} text={t.help.itemCategory} />
+            <InfoPopover
+              title={t.help.itemCategoryTitle}
+              text={`${t.help.itemCategory} (${t.help.swipeDeleteHint})`}
+            />
           </div>
           <CostItemFormSheet
             projectId={projectId}
             offerId={offer.id}
             defaultCategoryId={offer.categoryId}
+            defaultExternal={false}
+            isVenueOffer={isVenueOffer}
             categories={categories}
             ageGroups={ageGroups}
             headcount={headcount}
@@ -1064,114 +1358,136 @@ export function OfferItemsAndPaymentsClient({
           />
         </div>
 
-        {orderedItems.length === 0 ? (
+        {directItems.length === 0 ? (
           <p className="text-sm text-[var(--muted)] py-4 text-center">
             {t.costs.noItemsYet}
           </p>
         ) : (
           <SortableList
-            items={orderedItems}
-            onReorder={handleReorderItems}
+            items={directItems}
+            onReorder={handleReorderDirect}
             handleLabel={t.help.dragReorderHint}
-            renderItem={(item, handle) => {
-              const res = itemAmounts[item.id] ?? { amountCents: 0, counted: true };
-              return (
-                <div
-                  className={`py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0 transition-opacity duration-200 ${
-                    !res.counted ? "opacity-45" : ""
-                  }`}
-                >
-                  <div className="flex items-start gap-2 min-w-0 flex-1 basis-52">
-                    {handle}
-                    <div className="min-w-0 space-y-1 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-medium break-words">
-                          {item.label}
-                        </span>
-                        <Badge>{catName.get(item.categoryId) ?? ""}</Badge>
-                        {item.isOptional ? (
-                          <Badge tone="accent">{t.common.optional}</Badge>
-                        ) : null}
-                      </div>
-                      <p className="text-xs text-[var(--muted)] tabular break-words">
-                        {describeCostItemFormula(item, ageGroups, headcount, locale, t)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0 ml-auto">
-                    {item.isOptional ? (
-                      <input
-                        type="checkbox"
-                        checked={item.isEnabled}
-                        aria-label={`Toggle ${item.label}`}
-                        disabled={pending}
-                        onChange={(e) =>
-                          startTransition(() =>
-                            toggleCostItemEnabledAction(
-                              projectId,
-                              item.id,
-                              e.target.checked,
-                            ),
-                          )
-                        }
-                      />
-                    ) : null}
-
-                    {item.type !== "discount" && res.amountCents === 0 ? (
-                      <span className="text-right">
-                        <Badge tone="ok">{t.costs.includedNoExtra}</Badge>
-                      </span>
-                    ) : (
-                      <span
-                        className={`text-sm font-semibold tabular text-right ${
-                          res.amountCents < 0 ? "text-[var(--ok)]" : ""
-                        }`}
-                      >
-                        {formatMoney(res.amountCents, locale)}
-                      </span>
-                    )}
-
-                    <CostItemFormSheet
-                      projectId={projectId}
-                      offerId={offer.id}
-                      defaultCategoryId={offer.categoryId}
-                      categories={categories}
-                      ageGroups={ageGroups}
-                      headcount={headcount}
-                      allItems={orderedItems}
-                      locale={locale}
-                      existing={item}
-                      t={t}
-                      trigger={
-                        <button
-                          type="button"
-                          aria-label={t.common.edit}
-                          className="pressable p-1.5 rounded-full text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </button>
-                      }
-                    />
-
-                    <button
-                      type="button"
-                      aria-label={t.common.delete}
-                      disabled={pending}
-                      onClick={() =>
-                        startTransition(() => deleteCostItemAction(projectId, item.id))
-                      }
-                      className="pressable p-1.5 rounded-full text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-subtle)] cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              );
-            }}
+            renderItem={renderItemRow}
           />
         )}
       </Card>
+
+      {/* 2. External Add-ons Card for Venue Offers (e.g. external Catering, Decor, Sound) */}
+      {isVenueOffer ? (
+        <Card className="p-4 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1 max-w-2xl min-w-0">
+              <h2 className="text-base font-semibold tracking-tight inline-flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[var(--accent)] shrink-0" />
+                <span>{t.costs.externalAddonsTitle}</span>
+              </h2>
+              <p className="text-xs text-[var(--muted)] leading-relaxed">
+                {t.costs.externalAddonsHint}
+              </p>
+            </div>
+            <CostItemFormSheet
+              projectId={projectId}
+              offerId={offer.id}
+              defaultCategoryId={defaultExternalCategoryId}
+              defaultExternal
+              isVenueOffer
+              categories={categories}
+              ageGroups={ageGroups}
+              headcount={headcount}
+              allItems={orderedItems}
+              locale={locale}
+              t={t}
+              trigger={
+                <Button variant="secondary" size="sm">
+                  <Plus className="h-4 w-4" />
+                  <span>{t.costs.addExternalItem}</span>
+                </Button>
+              }
+            />
+          </div>
+
+          {/* Smart 1-tap gap chips when another Location includes categories missing here */}
+          {missingComparisonCategories.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {missingComparisonCategories.map((mc) => (
+                <CostItemFormSheet
+                  key={mc.id}
+                  projectId={projectId}
+                  offerId={offer.id}
+                  defaultCategoryId={mc.id}
+                  defaultExternal
+                  defaultLabel={mc.name}
+                  isVenueOffer
+                  categories={categories}
+                  ageGroups={ageGroups}
+                  headcount={headcount}
+                  allItems={orderedItems}
+                  locale={locale}
+                  t={t}
+                  trigger={
+                    <button
+                      type="button"
+                      className="pressable px-3 py-1.5 rounded-full bg-[var(--warn)]/12 border border-[var(--warn)]/30 text-[var(--foreground)] text-xs font-medium cursor-pointer hover:border-[var(--accent)]"
+                    >
+                      {tr(t.costs.quickAddMissingExternal, { category: mc.name })}
+                    </button>
+                  }
+                />
+              ))}
+            </div>
+          ) : null}
+
+          {inlineExternalItems.length === 0 && linkedExternalOffers.length === 0 ? (
+            <p className="text-xs text-[var(--muted)] py-2">
+              {t.costs.noExternalItemsYet}
+            </p>
+          ) : null}
+
+          {inlineExternalItems.length > 0 ? (
+            <SortableList
+              items={inlineExternalItems}
+              onReorder={handleReorderExternal}
+              handleLabel={t.help.dragReorderHint}
+              renderItem={renderItemRow}
+            />
+          ) : null}
+
+          {linkedExternalOffers.length > 0 ? (
+            <div className="space-y-2 pt-2 hairline-t">
+              <p className="text-xs font-semibold text-[var(--muted)]">
+                {t.costs.linkedExternalOffersTitle}
+              </p>
+              <div className="divide-y divide-[var(--separator)]">
+                {linkedExternalOffers.map((eo) => (
+                  <div
+                    key={eo.id}
+                    className="py-2.5 flex items-center justify-between gap-2 min-w-0"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        href={`/p/${projectId}/offers/${eo.id}`}
+                        className="text-sm font-medium hover:text-[var(--accent)] transition-colors inline-flex items-center gap-1.5"
+                      >
+                        <span className="truncate">{eo.vendorName}</span>
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                      </Link>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        <Badge>{eo.categoryName}</Badge>
+                        <Badge tone={eo.status === "booked" ? "ok" : "neutral"}>
+                          {t.costs.statuses[eo.status]}
+                        </Badge>
+                      </div>
+                    </div>
+                    <span className="text-sm font-semibold tabular shrink-0">
+                      {formatMoney(eo.totalCents, locale)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
 
       {/* Contact card if present */}
       {(offer.contact.name ||
@@ -1314,45 +1630,42 @@ export function OfferItemsAndPaymentsClient({
         ) : (
           <div className="divide-y divide-[var(--separator)]">
             {payments.map((p) => (
-              <div
+              <SwipeToDelete
                 key={p.id}
-                className="py-3 flex flex-wrap items-center justify-between gap-2.5"
+                deleteLabel={t.common.delete}
+                ariaLabel={`${t.common.delete} ${p.label}`}
+                disabled={pending}
+                onDelete={() => startTransition(() => deletePaymentAction(projectId, p.id))}
               >
-                <div className="min-w-0 flex-1 basis-44">
-                  <p className="text-sm font-medium break-words">{p.label}</p>
-                  <p className="text-xs text-[var(--muted)]">
-                    {p.paidAt
-                      ? tr(t.costs.paidOn, { date: p.paidAt })
-                      : p.dueDate ?? "—"}
-                  </p>
+                <div className="py-3 px-1 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="min-w-0 flex-1 basis-44">
+                    <p className="text-sm font-medium break-words">{p.label}</p>
+                    <p className="text-xs text-[var(--muted)]">
+                      {p.paidAt
+                        ? tr(t.costs.paidOn, { date: p.paidAt })
+                        : p.dueDate ?? "—"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 ml-auto">
+                    <span className="text-sm font-semibold tabular">
+                      {formatMoney(p.amountCents, locale)}
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={p.paidAt ? "secondary" : "primary"}
+                      disabled={pending}
+                      onClick={() =>
+                        startTransition(() =>
+                          togglePaymentPaidAction(projectId, p.id, !p.paidAt),
+                        )
+                      }
+                    >
+                      {p.paidAt ? t.costs.markOpen : t.costs.markPaid}
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0 ml-auto">
-                  <span className="text-sm font-semibold tabular">
-                    {formatMoney(p.amountCents, locale)}
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={p.paidAt ? "secondary" : "primary"}
-                    disabled={pending}
-                    onClick={() =>
-                      startTransition(() =>
-                        togglePaymentPaidAction(projectId, p.id, !p.paidAt),
-                      )
-                    }
-                  >
-                    {p.paidAt ? t.costs.markOpen : t.costs.markPaid}
-                  </Button>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => startTransition(() => deletePaymentAction(projectId, p.id))}
-                    className="pressable p-1.5 rounded-full text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
+              </SwipeToDelete>
             ))}
           </div>
         )}

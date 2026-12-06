@@ -320,16 +320,24 @@ export async function createOfferAction(projectId: string, categoryId: string, f
   const status = (str(fd, "status") || "quoted") as OfferStatus;
   const ratingRaw = Number(str(fd, "rating") || "0");
   const capacityRaw = Number(str(fd, "capacity") || "0");
+  const venueOfferIds = fd.getAll("venueOfferIds").map(String).filter(Boolean);
+  const hasExplicitSelected = fd.has("isSelectedExplicit");
+  const isSelected = hasExplicitSelected
+    ? fd.get("isSelected") === "on"
+    : venueOfferIds.length > 0
+      ? true
+      : fd.get("isSelected") === "on";
   const offerId = createOffer(getDb(), actor, {
     projectId,
     categoryId,
     vendorName: str(fd, "vendorName"),
     status,
-    isSelected: fd.get("isSelected") === "on",
+    isSelected,
     rating: ratingRaw > 0 ? ratingRaw : null,
     capacity: capacityRaw > 0 ? capacityRaw : null,
     pros: str(fd, "pros").split(/\r?\n/),
     cons: str(fd, "cons").split(/\r?\n/),
+    venueOfferIds,
     contact: {
       name: str(fd, "contactName"),
       phone: str(fd, "phone"),
@@ -360,6 +368,10 @@ export async function updateOfferAction(projectId: string, offerId: string, fd: 
     headcountOverride = map;
   }
 
+  const venueOfferIds = fd.has("venueScopePresent")
+    ? fd.getAll("venueOfferIds").map(String).filter(Boolean)
+    : undefined;
+
   updateOffer(getDb(), actor, offerId, {
     vendorName: str(fd, "vendorName"),
     status,
@@ -369,6 +381,7 @@ export async function updateOfferAction(projectId: string, offerId: string, fd: 
     pros: str(fd, "pros").split(/\r?\n/),
     cons: str(fd, "cons").split(/\r?\n/),
     headcountOverride,
+    venueOfferIds,
     contact: {
       name: str(fd, "contactName"),
       phone: str(fd, "phone"),
@@ -428,6 +441,9 @@ function parseItemForm(fd: FormData, projectAgeGroups: readonly Pick<AgeGroup, "
     }
   }
 
+  const isExternal = fd.get("isExternal") === "on";
+  const vendorOrigin = isExternal ? str(fd, "vendorOrigin") : "";
+
   return {
     categoryId: str(fd, "categoryId") || undefined,
     label: str(fd, "label"),
@@ -438,6 +454,8 @@ function parseItemForm(fd: FormData, projectAgeGroups: readonly Pick<AgeGroup, "
     percentBaseCategoryIds,
     groupPrices,
     isOptional: fd.get("isOptional") === "on",
+    isExternal,
+    vendorOrigin,
   };
 }
 

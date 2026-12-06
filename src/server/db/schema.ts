@@ -110,6 +110,10 @@ export const offers = sqliteTable(
       .notNull()
       .default(sql`'{"name":"","phone":"","email":"","website":""}'`),
     notes: text("notes").notNull().default(""),
+    venueOfferIds: text("venue_offer_ids", { mode: "json" })
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'`),
     ...timestamps,
   },
   (t) => [index("offers_category_idx").on(t.categoryId), index("offers_project_idx").on(t.projectId)],
@@ -137,6 +141,8 @@ export const costItems = sqliteTable(
     groupPrices: text("group_prices", { mode: "json" }).$type<Record<string, number> | null>(),
     isOptional: integer("is_optional", { mode: "boolean" }).notNull().default(false),
     isEnabled: integer("is_enabled", { mode: "boolean" }).notNull().default(true),
+    isExternal: integer("is_external", { mode: "boolean" }).notNull().default(false),
+    vendorOrigin: text("vendor_origin").notNull().default(""),
     sortOrder: integer("sort_order").notNull().default(0),
     ...timestamps,
   },

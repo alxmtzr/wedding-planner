@@ -17,6 +17,7 @@ export interface CreateOfferInput {
   cons?: string[];
   capacity?: number | null;
   headcountOverride?: Record<string, number> | null;
+  venueOfferIds?: string[];
   contact?: Partial<Contact>;
   notes?: string;
 }
@@ -73,16 +74,24 @@ export function createOffer(db: Db, actor: Actor, input: CreateOfferInput): stri
 
   const id = crypto.randomUUID();
   const status = input.status ?? "quoted";
-  const isSelected = input.isSelected ?? status === "booked";
+  const venueOfferIds = [...new Set((input.venueOfferIds ?? []).map((v) => v.trim()).filter(Boolean))];
+  const isSelected =
+    input.isSelected ?? (status === "booked" || (venueOfferIds.length > 0 && status !== "rejected"));
   const contact: Contact = { ...EMPTY_CONTACT, ...input.contact };
 
   db.transaction((tx) => {
-    if (isSelected) {
-      // Unselect previously selected offers in this category unless booked.
-      tx.update(offers)
-        .set({ isSelected: false })
+    if (isSelected && venueOfferIds.length === 0) {
+      // Unselect previously selected general/venue offers in this category unless booked or venue-scoped.
+      const siblings = tx
+        .select()
+        .from(offers)
         .where(and(eq(offers.categoryId, input.categoryId), eq(offers.isSelected, true)))
-        .run();
+        .all();
+      for (const sib of siblings) {
+        if (sib.status !== "booked" && sib.venueOfferIds.length === 0) {
+          tx.update(offers).set({ isSelected: false }).where(eq(offers.id, sib.id)).run();
+        }
+      }
     }
     tx.insert(offers)
       .values({
@@ -99,6 +108,7 @@ export function createOffer(db: Db, actor: Actor, input: CreateOfferInput): stri
         headcountOverride: input.headcountOverride ?? null,
         contact,
         notes: input.notes?.trim() ?? "",
+        venueOfferIds,
         createdBy: actor.id,
         updatedBy: actor.id,
       })
@@ -125,6 +135,7 @@ export interface UpdateOfferInput {
   cons?: string[];
   capacity?: number | null;
   headcountOverride?: Record<string, number> | null;
+  venueOfferIds?: string[];
   contact?: Partial<Contact>;
   notes?: string;
 }
@@ -162,13 +173,24 @@ export function updateOffer(
   if (patch.headcountOverride !== undefined) values.headcountOverride = patch.headcountOverride;
   if (patch.contact !== undefined) values.contact = { ...existing.contact, ...patch.contact };
   if (patch.notes !== undefined) values.notes = patch.notes.trim();
+  if (patch.venueOfferIds !== undefined) {
+    values.venueOfferIds = [...new Set(patch.venueOfferIds.map((v) => v.trim()).filter(Boolean))];
+  }
+
+  const effectiveVenueIds = values.venueOfferIds ?? existing.venueOfferIds;
 
   db.transaction((tx) => {
-    if (values.isSelected === true && !existing.isSelected) {
-      tx.update(offers)
-        .set({ isSelected: false })
+    if (values.isSelected === true && !existing.isSelected && effectiveVenueIds.length === 0) {
+      const siblings = tx
+        .select()
+        .from(offers)
         .where(and(eq(offers.categoryId, existing.categoryId), eq(offers.isSelected, true)))
-        .run();
+        .all();
+      for (const sib of siblings) {
+        if (sib.id !== offerId && sib.status !== "booked" && sib.venueOfferIds.length === 0) {
+          tx.update(offers).set({ isSelected: false }).where(eq(offers.id, sib.id)).run();
+        }
+      }
     }
     tx.update(offers).set(values).where(eq(offers.id, offerId)).run();
     recordAudit(tx, {
@@ -220,6 +242,8 @@ export interface CostItemInput {
   groupPrices?: Record<string, number> | null;
   isOptional?: boolean;
   isEnabled?: boolean;
+  isExternal?: boolean;
+  vendorOrigin?: string;
 }
 
 export function createCostItem(db: Db, actor: Actor, input: CostItemInput): string {
@@ -246,6 +270,8 @@ export function createCostItem(db: Db, actor: Actor, input: CostItemInput): stri
         groupPrices: input.groupPrices ?? null,
         isOptional: input.isOptional ?? false,
         isEnabled: input.isOptional ? (input.isEnabled ?? true) : true,
+        isExternal: input.isExternal ?? false,
+        vendorOrigin: (input.vendorOrigin ?? "").trim(),
         sortOrder: existing.length,
         createdBy: actor.id,
         updatedBy: actor.id,
@@ -299,6 +325,8 @@ export function updateCostItem(
     }
   }
   if (patch.isEnabled !== undefined) values.isEnabled = patch.isEnabled;
+  if (patch.isExternal !== undefined) values.isExternal = patch.isExternal;
+  if (patch.vendorOrigin !== undefined) values.vendorOrigin = patch.vendorOrigin.trim();
 
   db.transaction((tx) => {
     tx.update(costItems).set(values).where(eq(costItems.id, itemId)).run();
