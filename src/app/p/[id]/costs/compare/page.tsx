@@ -1,7 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import { Card, SectionHeader } from "@/components/ui";
+import { BackPill, Card, SectionHeader } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
@@ -58,16 +56,10 @@ export default async function CompareOffersPage({
   const backHref = categoryId ? `/p/${id}/costs/${categoryId}` : `/p/${id}/costs`;
 
   return (
-    <div className="space-y-5">
-      <Link
-        href={backHref}
-        className="inline-flex items-center gap-1.5 text-sm text-[var(--accent)] font-medium"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        <span>
-          {categoryId ? (catNameById.get(categoryId) ?? t.costs.title) : t.costs.title}
-        </span>
-      </Link>
+    <div className="space-y-5 min-w-0">
+      <BackPill href={backHref}>
+        {categoryId ? (catNameById.get(categoryId) ?? t.costs.title) : t.costs.title}
+      </BackPill>
 
       <SectionHeader title={t.costs.comparisonTitle} />
 

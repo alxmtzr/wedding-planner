@@ -62,7 +62,7 @@ export function ComboSelect({
   return (
     <div className="block min-w-0 space-y-2">
       {label ? (
-        <span className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)]">
+        <span className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)] px-0.5">
           <span>{label}</span>
           {labelExtra}
         </span>
@@ -92,19 +92,21 @@ export function ComboSelect({
       </Select>
 
       {customMode ? (
-        <Input
-          data-combo-input={name}
-          aria-label={newPlaceholder ?? newLabel}
-          type={newInputType}
-          value={custom}
-          required={required}
-          placeholder={newPlaceholder}
-          autoFocus
-          onChange={(e) => {
-            setCustom(e.target.value);
-            emit(e.target.value.trim());
-          }}
-        />
+        <div className="animate-expand">
+          <Input
+            data-combo-input={name}
+            aria-label={newPlaceholder ?? newLabel}
+            type={newInputType}
+            value={custom}
+            required={required}
+            placeholder={newPlaceholder}
+            autoFocus
+            onChange={(e) => {
+              setCustom(e.target.value);
+              emit(e.target.value.trim());
+            }}
+          />
+        </div>
       ) : null}
 
       <input type="hidden" name={name} value={finalValue} />

@@ -137,6 +137,9 @@ export function TasksClient({
     );
   }
 
+  const doneCount = localTasks.filter((tk) => tk.done).length;
+  const donePct = Math.round((doneCount / localTasks.length) * 100);
+
   const handleReorderBucket = (bucket: TaskBucket, reorderedBucketItems: TaskView[]) => {
     // Replace items of this bucket in-place with their new relative order, then persist full order.
     let cursor = 0;
@@ -157,88 +160,107 @@ export function TasksClient({
 
   return (
     <div className="space-y-6 min-w-0">
-      {buckets.map((bucket) => {
-        const items = localTasks.filter((tk) => tk.bucket === bucket);
-        if (items.length === 0) return null;
-        return (
-          <section key={bucket} className="space-y-2 min-w-0">
-            <h2
-              className={`text-xs font-semibold uppercase tracking-wider px-1 ${
-                bucket === "overdue" ? "text-[var(--danger)]" : "text-[var(--muted)]"
-              }`}
-            >
-              {t.tasks.buckets[bucket]} ({items.length})
-            </h2>
-            <Card>
-              <SortableList
-                items={items}
-                onReorder={(next) => handleReorderBucket(bucket, next)}
-                handleLabel={t.help.dragReorderHint}
-                renderItem={(tk, handle) => (
-                  <div className="p-3 sm:p-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0">
-                    <div className="flex items-start gap-2 min-w-0 flex-1 basis-52">
-                      {handle}
-                      <label className="flex items-start gap-2.5 min-w-0 flex-1 cursor-pointer pt-0.5">
-                        <input
-                          type="checkbox"
-                          checked={tk.done}
-                          disabled={pending}
-                          onChange={(e) =>
-                            startTransition(() =>
-                              toggleTaskDoneAction(projectId, tk.id, e.target.checked),
-                            )
-                          }
-                          className="mt-0.5 h-4 w-4 shrink-0 rounded-full accent-[var(--accent)] cursor-pointer transition-transform active:scale-125"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p
-                            className={`text-sm font-medium break-words transition-colors ${
-                              tk.done ? "line-through text-[var(--muted)]" : ""
-                            }`}
-                          >
-                            {tk.title}
-                          </p>
-                          {tk.notes ? (
-                            <p className="text-xs text-[var(--muted)] break-words">
-                              {tk.notes}
-                            </p>
-                          ) : null}
-                        </div>
-                      </label>
-                    </div>
+      <Card className="p-4 flex items-center gap-4 min-w-0">
+        <div className="flex-1 min-w-0 space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-medium">
+            <span className="text-[var(--muted)]">
+              {doneCount} / {localTasks.length}
+            </span>
+            <span className="tabular font-semibold text-[var(--accent)]">{donePct}%</span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[var(--accent)] transition-all duration-500"
+              style={{ width: `${donePct}%` }}
+            />
+          </div>
+        </div>
+      </Card>
 
-                    <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-                      {tk.assigneeName ? <Badge>{tk.assigneeName}</Badge> : null}
-                      {tk.effectiveDue ? (
-                        <Badge
-                          tone={
-                            bucket === "overdue"
-                              ? "danger"
-                              : bucket === "soon"
-                                ? "warn"
-                                : "neutral"
-                          }
+      <div className="stagger-children space-y-6">
+        {buckets.map((bucket) => {
+          const items = localTasks.filter((tk) => tk.bucket === bucket);
+          if (items.length === 0) return null;
+          return (
+            <section key={bucket} className="space-y-2 min-w-0">
+              <h2
+                className={`text-xs font-semibold uppercase tracking-wider px-1 ${
+                  bucket === "overdue" ? "text-[var(--danger)]" : "text-[var(--muted)]"
+                }`}
+              >
+                {t.tasks.buckets[bucket]} ({items.length})
+              </h2>
+              <Card className="overflow-hidden">
+                <SortableList
+                  items={items}
+                  onReorder={(next) => handleReorderBucket(bucket, next)}
+                  handleLabel={t.help.dragReorderHint}
+                  renderItem={(tk, handle) => (
+                    <div className="p-3.5 sm:p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0 hover:bg-[var(--surface-subtle)]/45 transition-colors">
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1 basis-52">
+                        {handle}
+                        <label className="flex items-start gap-3 min-w-0 flex-1 cursor-pointer pt-0.5">
+                          <input
+                            type="checkbox"
+                            checked={tk.done}
+                            disabled={pending}
+                            onChange={(e) =>
+                              startTransition(() =>
+                                toggleTaskDoneAction(projectId, tk.id, e.target.checked),
+                              )
+                            }
+                            className="mt-0.5 shrink-0 rounded-full"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className={`text-sm font-medium break-words transition-all duration-200 ${
+                                tk.done ? "line-through text-[var(--muted)] opacity-75" : ""
+                              }`}
+                            >
+                              {tk.title}
+                            </p>
+                            {tk.notes ? (
+                              <p className="text-xs text-[var(--muted)] break-words mt-0.5">
+                                {tk.notes}
+                              </p>
+                            ) : null}
+                          </div>
+                        </label>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                        {tk.assigneeName ? <Badge>{tk.assigneeName}</Badge> : null}
+                        {tk.effectiveDue ? (
+                          <Badge
+                            tone={
+                              bucket === "overdue"
+                                ? "danger"
+                                : bucket === "soon"
+                                  ? "warn"
+                                  : "neutral"
+                            }
+                          >
+                            {tk.effectiveDue}
+                          </Badge>
+                        ) : null}
+                        <button
+                          type="button"
+                          aria-label={t.common.delete}
+                          disabled={pending}
+                          onClick={() => startTransition(() => deleteTaskAction(projectId, tk.id))}
+                          className="pressable p-1.5 rounded-full text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
                         >
-                          {tk.effectiveDue}
-                        </Badge>
-                      ) : null}
-                      <button
-                        type="button"
-                        aria-label={t.common.delete}
-                        disabled={pending}
-                        onClick={() => startTransition(() => deleteTaskAction(projectId, tk.id))}
-                        className="pressable p-1.5 text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                )}
-              />
-            </Card>
-          </section>
-        );
-      })}
+                  )}
+                />
+              </Card>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }

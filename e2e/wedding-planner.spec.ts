@@ -115,7 +115,11 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await expect(page.getByText("Musikanlage & Technik")).toBeVisible();
 
   const offerShot = shotPath("offer-calculator-desktop.png");
-  if (offerShot) await page.screenshot({ path: offerShot, fullPage: true });
+  if (offerShot) {
+    await expect(page.locator(".sheet-content")).toBeHidden();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: offerShot, fullPage: true });
+  }
 
   // Back to Location category and add Offer 2: Gutshof Sonnental
   await page.click('a:has-text("Location")');
@@ -171,7 +175,11 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await expect(page.getByText("Anna Müller")).toBeVisible();
 
   const guestsShot = shotPath("guests-desktop.png");
-  if (guestsShot) await page.screenshot({ path: guestsShot, fullPage: true });
+  if (guestsShot) {
+    await expect(page.locator(".sheet-content")).toBeHidden();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: guestsShot, fullPage: true });
+  }
 
   // 7. Tasks: reorder via drag handle & tick off a task
   await page.click('a:has-text("Aufgaben")');
@@ -248,6 +256,7 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   if (mobileShot) {
     await page.setViewportSize({ width: 393, height: 852 });
     await page.goto(projectUrl);
+    await page.waitForTimeout(300);
     await page.screenshot({ path: mobileShot });
   }
 });

@@ -2,6 +2,7 @@
 
 import {
   CheckSquare,
+  ChevronDown,
   Download,
   Edit3,
   FolderKanban,
@@ -191,7 +192,6 @@ function GuestFormSheet({
               type="checkbox"
               name="glutenFree"
               defaultChecked={existing?.glutenFree ?? false}
-              className="h-4 w-4 rounded accent-[var(--accent)]"
             />
             <span>{t.guests.glutenFree}</span>
           </label>
@@ -200,7 +200,6 @@ function GuestFormSheet({
               type="checkbox"
               name="invitationSent"
               defaultChecked={existing?.invitationSent ?? false}
-              className="h-4 w-4 rounded accent-[var(--accent)]"
             />
             <span>{t.guests.invitationSent}</span>
           </label>
@@ -209,13 +208,13 @@ function GuestFormSheet({
         <button
           type="button"
           onClick={() => setMore((v) => !v)}
-          className="text-xs font-medium text-[var(--accent)] cursor-pointer"
+          className="text-xs font-medium text-[var(--accent)] cursor-pointer hover:underline"
         >
           {more ? t.common.lessDetails : t.common.moreDetails}
         </button>
 
         {more && (
-          <div className="space-y-3 pt-1">
+          <div className="animate-expand space-y-3 pt-1">
             <ComboSelect
               name="allergies"
               label={t.guests.allergies}
@@ -309,7 +308,7 @@ function RenameGroupSheet({
         <button
           type="button"
           aria-label={t.guests.renameGroup}
-          className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+          className="pressable p-1.5 rounded-full text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
         >
           <Edit3 className="h-3.5 w-3.5" />
         </button>
@@ -342,6 +341,29 @@ function RenameGroupSheet({
         </div>
       </form>
     </Sheet>
+  );
+}
+
+function FilterSelect({
+  value,
+  onChange,
+  children,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <span className="relative inline-flex items-center max-w-full">
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="appearance-none h-8.5 pl-3 pr-7 rounded-full btn-secondary-glass text-base sm:text-xs text-[var(--muted)] font-medium max-w-full focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)] cursor-pointer"
+      >
+        {children}
+      </select>
+      <ChevronDown className="pointer-events-none h-3.5 w-3.5 text-[var(--muted)] absolute right-2.5 top-1/2 -translate-y-1/2" />
+    </span>
   );
 }
 
@@ -434,110 +456,117 @@ export function GuestsClient({
     });
   };
 
-  const renderGuestRow = (g: GuestView, showGroupBadge: boolean) => (
-    <div
-      key={g.id}
-      className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0"
-    >
-      <div className="flex items-center gap-3 min-w-0 flex-1 basis-48">
-        {selecting ? (
-          <input
-            type="checkbox"
-            checked={selectedIds.includes(g.id)}
-            onChange={() => toggleSelectOne(g.id)}
-            className="h-4 w-4 shrink-0 rounded accent-[var(--accent)] cursor-pointer"
-          />
-        ) : null}
-
-        <div className="min-w-0 space-y-1 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-sm font-semibold break-words">
-              {g.firstName} {g.lastName}
+  const renderGuestRow = (g: GuestView, showGroupBadge: boolean) => {
+    const initials = `${g.firstName.charAt(0)}${g.lastName.charAt(0)}`.toUpperCase() || "•";
+    return (
+      <div
+        key={g.id}
+        className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0 hover:bg-[var(--surface-subtle)]/45 transition-colors"
+      >
+        <div className="flex items-center gap-3 min-w-0 flex-1 basis-48">
+          {selecting ? (
+            <input
+              type="checkbox"
+              checked={selectedIds.includes(g.id)}
+              onChange={() => toggleSelectOne(g.id)}
+              className="shrink-0"
+            />
+          ) : (
+            <span className="hidden sm:inline-flex h-8.5 w-8.5 shrink-0 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-semibold items-center justify-center">
+              {initials}
             </span>
-            <Badge>{groupNameById.get(g.ageGroupId) ?? ""}</Badge>
-            {showGroupBadge && g.groupName ? (
-              <Badge tone="accent">{g.groupName}</Badge>
+          )}
+
+          <div className="min-w-0 space-y-1 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-sm font-semibold tracking-tight break-words">
+                {g.firstName} {g.lastName}
+              </span>
+              <Badge>{groupNameById.get(g.ageGroupId) ?? ""}</Badge>
+              {showGroupBadge && g.groupName ? (
+                <Badge tone="accent">{g.groupName}</Badge>
+              ) : null}
+              {g.householdName ? (
+                <Badge tone="neutral">{g.householdName}</Badge>
+              ) : null}
+              {g.meal !== "unknown" ? (
+                <Badge
+                  tone={
+                    g.meal === "vegan" || g.meal === "vegetarian" ? "ok" : "neutral"
+                  }
+                >
+                  {t.guests.meals[g.meal]}
+                </Badge>
+              ) : null}
+              {g.glutenFree ? <Badge tone="warn">{t.guests.glutenFree}</Badge> : null}
+            </div>
+            {g.allergies || g.notes ? (
+              <p className="text-xs text-[var(--muted)] break-words">
+                {[g.allergies, g.notes].filter(Boolean).join(" · ")}
+              </p>
             ) : null}
-            {g.householdName ? (
-              <Badge tone="neutral">{g.householdName}</Badge>
-            ) : null}
-            {g.meal !== "unknown" ? (
-              <Badge
-                tone={
-                  g.meal === "vegan" || g.meal === "vegetarian" ? "ok" : "neutral"
-                }
-              >
-                {t.guests.meals[g.meal]}
-              </Badge>
-            ) : null}
-            {g.glutenFree ? <Badge tone="warn">{t.guests.glutenFree}</Badge> : null}
           </div>
-          {g.allergies || g.notes ? (
-            <p className="text-xs text-[var(--muted)] break-words">
-              {[g.allergies, g.notes].filter(Boolean).join(" · ")}
-            </p>
-          ) : null}
         </div>
-      </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
-        <div className="inline-flex rounded-xl bg-[var(--surface-subtle)] p-0.5 text-[11px] font-medium">
-          {(["yes", "pending", "no"] as Rsvp[]).map((state) => {
-            const active = g.rsvp === state;
-            const activeColor =
-              state === "yes"
-                ? "bg-[var(--ok)] text-white"
-                : state === "no"
-                  ? "bg-[var(--danger)] text-white"
-                  : "bg-[var(--surface)] text-[var(--foreground)] shadow-xs";
-            return (
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
+          <div className="inline-flex rounded-full bg-[var(--glass-pill)] border border-[var(--glass-border)] p-0.5 text-[11px] font-medium">
+            {(["yes", "pending", "no"] as Rsvp[]).map((state) => {
+              const active = g.rsvp === state;
+              const activeColor =
+                state === "yes"
+                  ? "bg-[var(--ok)] text-white shadow-xs"
+                  : state === "no"
+                    ? "bg-[var(--danger)] text-white shadow-xs"
+                    : "bg-[var(--surface-solid)] text-[var(--foreground)] shadow-xs";
+              return (
+                <button
+                  key={state}
+                  type="button"
+                  disabled={pending}
+                  onClick={() =>
+                    startTransition(() => quickGuestRsvpAction(projectId, g.id, state))
+                  }
+                  className={`pressable px-2.5 py-1 rounded-full transition-all duration-200 cursor-pointer ${
+                    active ? activeColor : "text-[var(--muted)] hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  {t.guests.rsvps[state]}
+                </button>
+              );
+            })}
+          </div>
+
+          <GuestFormSheet
+            projectId={projectId}
+            ageGroups={ageGroups}
+            households={households}
+            groupSuggestions={groupSuggestions}
+            existing={g}
+            t={t}
+            trigger={
               <button
-                key={state}
                 type="button"
-                disabled={pending}
-                onClick={() =>
-                  startTransition(() => quickGuestRsvpAction(projectId, g.id, state))
-                }
-                className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                  active ? activeColor : "text-[var(--muted)]"
-                }`}
+                aria-label={t.common.edit}
+                className="pressable p-1.5 rounded-full text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
               >
-                {t.guests.rsvps[state]}
+                <Edit3 className="h-3.5 w-3.5" />
               </button>
-            );
-          })}
+            }
+          />
+
+          <button
+            type="button"
+            aria-label={t.common.delete}
+            disabled={pending}
+            onClick={() => startTransition(() => deleteGuestAction(projectId, g.id))}
+            className="pressable p-1.5 rounded-full text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-subtle)] cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
         </div>
-
-        <GuestFormSheet
-          projectId={projectId}
-          ageGroups={ageGroups}
-          households={households}
-          groupSuggestions={groupSuggestions}
-          existing={g}
-          t={t}
-          trigger={
-            <button
-              type="button"
-              aria-label={t.common.edit}
-              className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
-            >
-              <Edit3 className="h-3.5 w-3.5" />
-            </button>
-          }
-        />
-
-        <button
-          type="button"
-          aria-label={t.common.delete}
-          disabled={pending}
-          onClick={() => startTransition(() => deleteGuestAction(projectId, g.id))}
-          className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--surface-subtle)] cursor-pointer"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="space-y-5 min-w-0">
@@ -550,19 +579,19 @@ export function GuestsClient({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.common.search}
-            className="w-full min-h-10 pl-9 pr-3.5 rounded-xl bg-[var(--surface)] border border-[var(--separator)] text-base sm:text-sm focus:border-[var(--accent)] focus:outline-none"
+            className="w-full min-h-10 pl-9.5 pr-4 rounded-full btn-secondary-glass text-base sm:text-sm focus:border-[var(--accent)]/60 focus:bg-[var(--surface-solid)] focus:ring-4 focus:ring-[var(--accent-ring)] focus:outline-none transition-all duration-200"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2 max-w-full">
           {/* Grouped vs Flat List switcher */}
-          <div className="inline-flex rounded-xl bg-[var(--surface-subtle)] p-0.5 text-xs font-medium">
+          <div className="inline-flex rounded-full bg-[var(--glass-pill)] border border-[var(--glass-border)] p-0.5 text-xs font-medium">
             <button
               type="button"
               onClick={() => setViewMode("grouped")}
-              className={`pressable px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`pressable px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer transition-all duration-200 ${
                 viewMode === "grouped"
-                  ? "bg-[var(--surface)] text-[var(--foreground)] shadow-xs"
+                  ? "bg-[var(--surface-solid)] text-[var(--foreground)] shadow-xs"
                   : "text-[var(--muted)]"
               }`}
             >
@@ -572,9 +601,9 @@ export function GuestsClient({
             <button
               type="button"
               onClick={() => setViewMode("list")}
-              className={`pressable px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`pressable px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 cursor-pointer transition-all duration-200 ${
                 viewMode === "list"
-                  ? "bg-[var(--surface)] text-[var(--foreground)] shadow-xs"
+                  ? "bg-[var(--surface-solid)] text-[var(--foreground)] shadow-xs"
                   : "text-[var(--muted)]"
               }`}
             >
@@ -601,7 +630,7 @@ export function GuestsClient({
 
           <a
             href={`/api/projects/${projectId}/guests.csv`}
-            className="min-h-9 px-3 rounded-xl bg-[var(--surface-subtle)] inline-flex items-center gap-1.5 text-xs font-medium hover:opacity-85"
+            className="pressable min-h-9 px-3.5 rounded-full btn-secondary-glass inline-flex items-center gap-1.5 text-xs font-medium"
           >
             <Download className="h-3.5 w-3.5" />
             <span>{t.guests.exportCsv}</span>
@@ -631,7 +660,7 @@ export function GuestsClient({
                 type="file"
                 name="csvFile"
                 accept=".csv,text/csv"
-                className="block w-full text-xs text-[var(--muted)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--surface-subtle)] file:px-3 file:py-1.5 file:text-xs file:font-medium"
+                className="block w-full text-xs text-[var(--muted)] file:mr-3 file:rounded-full file:border-0 file:bg-[var(--surface-subtle)] file:px-3.5 file:py-1.5 file:text-xs file:font-medium"
               />
               <Textarea
                 name="csvText"
@@ -668,7 +697,7 @@ export function GuestsClient({
 
       {/* Bulk group assignment bar */}
       {selecting ? (
-        <Card className="p-3.5 flex flex-wrap items-center justify-between gap-3 border-[var(--accent)]/40">
+        <Card className="animate-expand p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 ring-1 ring-[var(--accent)]/35">
           <div className="flex items-center gap-3 text-xs font-medium">
             <span>{tr(t.guests.selectedCount, { count: selectedIds.length })}</span>
             <button
@@ -722,10 +751,10 @@ export function GuestsClient({
             key={val || "all"}
             type="button"
             onClick={() => setRsvpFilter(val)}
-            className={`px-3 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+            className={`pressable px-3.5 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all duration-200 ${
               rsvpFilter === val
-                ? "bg-[var(--accent)] text-white"
-                : "bg-[var(--surface)] border border-[var(--separator)] text-[var(--muted)]"
+                ? "btn-primary-glass"
+                : "btn-secondary-glass text-[var(--muted)] hover:text-[var(--foreground)]"
             }`}
           >
             {val === "" ? t.common.all : t.guests.rsvps[val]}
@@ -733,11 +762,7 @@ export function GuestsClient({
         ))}
 
         {groupSuggestions.length > 0 ? (
-          <select
-            value={customGroupFilter}
-            onChange={(e) => setCustomGroupFilter(e.target.value)}
-            className="h-8 px-2.5 rounded-full bg-[var(--surface)] border border-[var(--separator)] text-base sm:text-xs text-[var(--muted)] max-w-full"
-          >
+          <FilterSelect value={customGroupFilter} onChange={setCustomGroupFilter}>
             <option value="">
               {t.guests.groupLabel}: {t.common.all}
             </option>
@@ -747,14 +772,10 @@ export function GuestsClient({
               </option>
             ))}
             <option value={UNGROUPED_FILTER}>{t.guests.ungrouped}</option>
-          </select>
+          </FilterSelect>
         ) : null}
 
-        <select
-          value={ageFilter}
-          onChange={(e) => setAgeFilter(e.target.value)}
-          className="h-8 px-2.5 rounded-full bg-[var(--surface)] border border-[var(--separator)] text-base sm:text-xs text-[var(--muted)] max-w-full"
-        >
+        <FilterSelect value={ageFilter} onChange={setAgeFilter}>
           <option value="">
             {t.guests.ageGroup}: {t.common.all}
           </option>
@@ -763,12 +784,11 @@ export function GuestsClient({
               {ag.name}
             </option>
           ))}
-        </select>
+        </FilterSelect>
 
-        <select
+        <FilterSelect
           value={mealFilter}
-          onChange={(e) => setMealFilter(e.target.value as Meal | "")}
-          className="h-8 px-2.5 rounded-full bg-[var(--surface)] border border-[var(--separator)] text-base sm:text-xs text-[var(--muted)] max-w-full"
+          onChange={(v) => setMealFilter(v as Meal | "")}
         >
           <option value="">
             {t.guests.meal}: {t.common.all}
@@ -778,7 +798,7 @@ export function GuestsClient({
               {t.guests.meals[m]}
             </option>
           ))}
-        </select>
+        </FilterSelect>
       </div>
 
       {/* Guest list rendering: Grouped vs Flat */}
@@ -787,7 +807,7 @@ export function GuestsClient({
           {t.guests.noGuestsYet}
         </Card>
       ) : viewMode === "grouped" ? (
-        <div className="space-y-5">
+        <div className="stagger-children space-y-5">
           {buckets.map((bucket) => {
             const title = bucket.groupName || t.guests.ungrouped;
             return (
@@ -819,7 +839,7 @@ export function GuestsClient({
                       trigger={
                         <button
                           type="button"
-                          className="text-xs font-medium text-[var(--accent)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                          className="pressable text-xs font-medium text-[var(--accent)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           <span>{t.guests.addGuest}</span>
@@ -829,7 +849,7 @@ export function GuestsClient({
                   ) : null}
                 </div>
 
-                <Card className="divide-y divide-[var(--separator)]">
+                <Card className="overflow-hidden divide-y divide-[var(--separator)]">
                   {bucket.guests.map((g) => renderGuestRow(g, false))}
                 </Card>
               </section>
@@ -837,20 +857,22 @@ export function GuestsClient({
           })}
         </div>
       ) : (
-        <Card className="divide-y divide-[var(--separator)]">
+        <Card className="overflow-hidden divide-y divide-[var(--separator)]">
           {visible.map((g) => renderGuestRow(g, true))}
         </Card>
       )}
 
       {/* Households bulk-RSVP helper */}
       {households.length > 0 ? (
-        <Card className="p-5 space-y-3">
-          <h2 className="text-sm font-semibold">{t.guests.householdsSection}</h2>
+        <Card className="p-5 sm:p-6 space-y-3.5">
+          <h2 className="text-sm font-semibold tracking-tight">
+            {t.guests.householdsSection}
+          </h2>
           <div className="divide-y divide-[var(--separator)]">
             {households.map((hh) => (
               <div
                 key={hh.id}
-                className="py-2.5 flex flex-wrap items-center justify-between gap-2"
+                className="py-3 flex flex-wrap items-center justify-between gap-2"
               >
                 <div>
                   <span className="text-sm font-medium">{hh.name}</span>

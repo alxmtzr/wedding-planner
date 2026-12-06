@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, Star } from "lucide-react";
-import { Badge, Card, SectionHeader } from "@/components/ui";
+import { AlertTriangle, Star } from "lucide-react";
+import { BackPill, Badge, Card, SectionHeader } from "@/components/ui";
 import { formatMoney } from "@/domain/money";
 import { tr } from "@/i18n";
 import { getServerI18n } from "@/i18n/server";
@@ -33,14 +32,10 @@ export default async function OfferDetailPage({
   );
 
   return (
-    <div className="space-y-5">
-      <Link
-        href={`/p/${id}/costs/${co.offer.categoryId}`}
-        className="inline-flex items-center gap-1.5 text-sm text-[var(--accent)] font-medium"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        <span>{category?.name ?? t.costs.title}</span>
-      </Link>
+    <div className="space-y-5 min-w-0">
+      <BackPill href={`/p/${id}/costs/${co.offer.categoryId}`}>
+        {category?.name ?? t.costs.title}
+      </BackPill>
 
       <SectionHeader
         title={co.offer.vendorName}
@@ -56,10 +51,10 @@ export default async function OfferDetailPage({
       />
 
       {/* Offer Totals Hero Card */}
-      <Card className="p-5 flex flex-wrap items-center justify-between gap-4">
+      <Card className="p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-xs text-[var(--muted)]">{t.costs.total}</p>
-          <p className="text-3xl font-semibold tabular">
+          <p className="text-xs font-medium text-[var(--muted)]">{t.costs.total}</p>
+          <p className="text-[32px] leading-tight font-semibold tracking-[-0.028em] tabular">
             {formatMoney(co.totals.totalCents, locale)}
           </p>
           {co.totals.perGuestCents !== null ? (
@@ -109,29 +104,33 @@ export default async function OfferDetailPage({
       ) : null}
 
       {(co.offer.pros.length > 0 || co.offer.cons.length > 0 || co.offer.notes) && (
-        <Card className="p-5 grid sm:grid-cols-2 gap-4 text-sm">
-          {co.offer.pros.length > 0 ? (
-            <div>
-              <p className="text-xs font-semibold text-[var(--ok)] mb-1">+ Pros</p>
-              <ul className="space-y-0.5 text-xs">
-                {co.offer.pros.map((p, idx) => (
-                  <li key={idx}>• {p}</li>
-                ))}
-              </ul>
+        <Card className="p-5 sm:p-6 space-y-4 text-sm">
+          {(co.offer.pros.length > 0 || co.offer.cons.length > 0) && (
+            <div className="grid sm:grid-cols-2 gap-3.5">
+              {co.offer.pros.length > 0 ? (
+                <div className="rounded-2xl bg-[var(--ok)]/7 border border-[var(--ok)]/16 p-3.5 space-y-1.5">
+                  <p className="text-xs font-semibold text-[var(--ok)]">+ {t.costs.pros}</p>
+                  <ul className="space-y-1 text-xs leading-relaxed">
+                    {co.offer.pros.map((p, idx) => (
+                      <li key={idx}>• {p}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {co.offer.cons.length > 0 ? (
+                <div className="rounded-2xl bg-[var(--danger)]/7 border border-[var(--danger)]/16 p-3.5 space-y-1.5">
+                  <p className="text-xs font-semibold text-[var(--danger)]">− {t.costs.cons}</p>
+                  <ul className="space-y-1 text-xs leading-relaxed">
+                    {co.offer.cons.map((c, idx) => (
+                      <li key={idx}>• {c}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-          {co.offer.cons.length > 0 ? (
-            <div>
-              <p className="text-xs font-semibold text-[var(--danger)] mb-1">− Cons</p>
-              <ul className="space-y-0.5 text-xs">
-                {co.offer.cons.map((c, idx) => (
-                  <li key={idx}>• {c}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          )}
           {co.offer.notes ? (
-            <p className="sm:col-span-2 text-xs text-[var(--muted)] whitespace-pre-line">
+            <p className="text-xs text-[var(--muted)] leading-relaxed whitespace-pre-line pt-1">
               {co.offer.notes}
             </p>
           ) : null}

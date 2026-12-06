@@ -71,21 +71,25 @@ export function ProjectShell({
     },
   ];
 
+  const userInitial = userDisplayName.trim().charAt(0).toUpperCase() || "•";
+
   return (
     <div className="min-h-dvh w-full max-w-full overflow-x-clip flex flex-col md:flex-row">
-      {/* Desktop sidebar */}
-      <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 bg-[var(--surface)] border-r border-[var(--separator)] p-4 justify-between z-30">
+      {/* Desktop floating Liquid Glass sidebar */}
+      <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:top-3.5 md:bottom-3.5 md:left-3.5 rounded-[26px] liquid-glass p-3.5 justify-between z-30">
         <div className="space-y-5">
           <Link
             href="/projects"
-            className="pressable flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 hover:bg-[var(--surface-subtle)]"
+            className="pressable flex items-center justify-between gap-2 rounded-2xl p-2 hover:bg-[var(--surface-subtle)]"
             title={t.nav.allProjects}
           >
             <span className="inline-flex items-center gap-2.5 min-w-0">
-              <span className="h-8 w-8 shrink-0 rounded-xl bg-[var(--accent)] text-white inline-flex items-center justify-center shadow-xs">
-                <Heart className="h-4 w-4" />
+              <span className="h-8 w-8 shrink-0 rounded-[11px] btn-primary-glass inline-flex items-center justify-center">
+                <Heart className="h-4 w-4 fill-white/25" />
               </span>
-              <span className="truncate text-sm font-semibold">{project.name}</span>
+              <span className="truncate text-sm font-semibold tracking-tight">
+                {project.name}
+              </span>
             </span>
             <ChevronDown className="h-4 w-4 shrink-0 text-[var(--muted)]" />
           </Link>
@@ -97,13 +101,17 @@ export function ProjectShell({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`pressable flex items-center gap-3 px-3 min-h-10 rounded-xl text-sm font-medium ${
+                  className={`pressable group flex items-center gap-3 px-3.5 min-h-10.5 rounded-2xl text-sm font-medium transition-all duration-200 ${
                     item.active
-                      ? "bg-[var(--accent-soft)] text-[var(--accent)]"
-                      : "text-[var(--foreground)]/85 hover:bg-[var(--surface-subtle)]"
+                      ? "bg-[var(--surface-solid)] text-[var(--accent)] shadow-xs border border-[var(--glass-border)]"
+                      : "text-[var(--foreground)]/80 hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] border border-transparent"
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
+                  <Icon
+                    className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                      item.active ? "scale-110 text-[var(--accent)]" : "group-hover:scale-105"
+                    }`}
+                  />
                   <span className="truncate">{item.label}</span>
                 </Link>
               );
@@ -113,12 +121,19 @@ export function ProjectShell({
 
         <div className="space-y-2 pt-3 hairline-t">
           <div className="flex items-center justify-between gap-2 px-1">
-            <span className="text-xs text-[var(--muted)] truncate">{userDisplayName}</span>
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <span className="h-6 w-6 shrink-0 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-semibold inline-flex items-center justify-center">
+                {userInitial}
+              </span>
+              <span className="text-xs font-medium text-[var(--muted)] truncate">
+                {userDisplayName}
+              </span>
+            </span>
             <LocaleToggle locale={locale} />
           </div>
           <Link
             href="/settings"
-            className="pressable flex items-center gap-2.5 px-3 min-h-9 rounded-xl text-xs font-medium text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)]"
+            className="pressable flex items-center gap-2.5 px-3 min-h-9 rounded-2xl text-xs font-medium text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)]"
           >
             <UserCog className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{t.nav.accountSettings}</span>
@@ -126,7 +141,7 @@ export function ProjectShell({
           {allProjects.length > 1 ? (
             <Link
               href="/projects"
-              className="block px-3 py-1 text-[11px] text-[var(--accent)] hover:underline truncate"
+              className="block px-3 py-1 text-[11px] font-medium text-[var(--accent)] hover:underline truncate"
             >
               {t.nav.allProjects} ({allProjects.length})
             </Link>
@@ -134,15 +149,15 @@ export function ProjectShell({
         </div>
       </aside>
 
-      {/* Mobile top bar */}
+      {/* Mobile Liquid Glass top bar */}
       <header className="md:hidden frosted sticky top-0 z-20 hairline-b w-full">
-        <div className="px-4 h-13 flex items-center justify-between gap-2 min-w-0">
+        <div className="px-3.5 h-13 flex items-center justify-between gap-2 min-w-0">
           <Link
             href="/projects"
-            className="pressable inline-flex items-center gap-2 min-w-0 flex-1 text-sm font-semibold"
+            className="pressable inline-flex items-center gap-2 min-w-0 flex-1 text-sm font-semibold tracking-tight py-1"
           >
-            <span className="h-7 w-7 shrink-0 rounded-lg bg-[var(--accent)] text-white inline-flex items-center justify-center shadow-xs">
-              <Heart className="h-3.5 w-3.5" />
+            <span className="h-7 w-7 shrink-0 rounded-[9px] btn-primary-glass inline-flex items-center justify-center">
+              <Heart className="h-3.5 w-3.5 fill-white/25" />
             </span>
             <span className="truncate">{project.name}</span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
@@ -152,7 +167,7 @@ export function ProjectShell({
             <Link
               href="/settings"
               aria-label={t.nav.accountSettings}
-              className="pressable h-8 w-8 rounded-full bg-[var(--surface-subtle)] inline-flex items-center justify-center text-[var(--muted)]"
+              className="pressable h-8 w-8 rounded-full btn-secondary-glass inline-flex items-center justify-center text-[var(--muted)] hover:text-[var(--foreground)]"
             >
               <UserCog className="h-4 w-4" />
             </Link>
@@ -160,8 +175,8 @@ export function ProjectShell({
         </div>
       </header>
 
-      {/* Main content area: min-w-0 prevents flex child horizontal overflow! */}
-      <main className="flex-1 min-w-0 w-full max-w-full md:pl-60 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-10">
+      {/* Main content area */}
+      <main className="flex-1 min-w-0 w-full max-w-full md:pl-[16.5rem] pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-10">
         <div
           key={pathname}
           className="animate-page mx-auto max-w-5xl w-full min-w-0 px-4 sm:px-6 py-5 sm:py-8"
@@ -170,25 +185,29 @@ export function ProjectShell({
         </div>
       </main>
 
-      {/* Mobile Apple-style bottom tab bar */}
-      <nav className="md:hidden frosted fixed inset-x-0 bottom-0 z-30 hairline-t pb-[env(safe-area-inset-bottom)]">
-        <div className="grid grid-cols-5 h-14 px-1">
+      {/* Mobile iOS 26 floating Liquid Glass tab bar pill */}
+      <nav className="md:hidden fixed inset-x-2.5 bottom-[max(0.55rem,env(safe-area-inset-bottom))] z-30 rounded-[26px] liquid-glass px-1 py-1">
+        <div className="grid grid-cols-5 gap-0.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`pressable flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium rounded-xl my-1 transition-colors ${
-                  item.active ? "text-[var(--accent)]" : "text-[var(--muted)]"
+                className={`pressable min-w-0 py-1.5 rounded-[20px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-all duration-200 ${
+                  item.active
+                    ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                    : "text-[var(--muted)] hover:text-[var(--foreground)]"
                 }`}
               >
                 <Icon
-                  className={`h-5 w-5 transition-transform duration-200 ${
+                  className={`h-[19px] w-[19px] transition-transform duration-200 ${
                     item.active ? "scale-110" : "scale-100"
                   }`}
                 />
-                <span className="truncate max-w-full px-1">{item.label}</span>
+                <span className="truncate max-w-full px-0.5 leading-tight">
+                  {item.label}
+                </span>
               </Link>
             );
           })}

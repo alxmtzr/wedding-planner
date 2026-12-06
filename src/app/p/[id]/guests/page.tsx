@@ -31,6 +31,9 @@ export default async function GuestsPage({
   const hhNameById = new Map(rawHouseholds.map((h) => [h.id, h.name]));
 
   const summary = summarizeGuests(rawGuests);
+  const totalCount = summary.rsvp.yes + summary.rsvp.pending + summary.rsvp.no;
+  const yesPct = totalCount > 0 ? (summary.rsvp.yes / totalCount) * 100 : 0;
+  const pendingPct = totalCount > 0 ? (summary.rsvp.pending / totalCount) * 100 : 0;
 
   const guestViews = rawGuests.map((g) => ({
     id: g.id,
@@ -60,7 +63,7 @@ export default async function GuestsPage({
   }));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 min-w-0">
       <SectionHeader
         title={t.guests.title}
         subtitle={t.guests.subtitle}
@@ -72,33 +75,48 @@ export default async function GuestsPage({
         }
       />
 
-      <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <p className="text-sm font-semibold">
-            {tr(t.guests.summaryLine, {
-              expected: summary.expected,
-              yes: summary.rsvp.yes,
-              pending: summary.rsvp.pending,
-              no: summary.rsvp.no,
-            })}
-          </p>
-          <p className="text-xs text-[var(--muted)]">
-            {tr(t.guests.dietaryLine, {
-              veg: summary.meals.vegetarian,
-              vegan: summary.meals.vegan,
-              gf: summary.glutenFree,
-              unknown: summary.meals.unknown,
-            })}
-          </p>
+      <Card className="p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <p className="text-sm font-semibold tracking-tight">
+              {tr(t.guests.summaryLine, {
+                expected: summary.expected,
+                yes: summary.rsvp.yes,
+                pending: summary.rsvp.pending,
+                no: summary.rsvp.no,
+              })}
+            </p>
+            <p className="text-xs text-[var(--muted)]">
+              {tr(t.guests.dietaryLine, {
+                veg: summary.meals.vegetarian,
+                vegan: summary.meals.vegan,
+                gf: summary.glutenFree,
+                unknown: summary.meals.unknown,
+              })}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {ageGroups.map((ag) => (
+              <Badge key={ag.id} tone="accent">
+                {ag.name}: {summary.byAgeGroup[ag.id] ?? 0}
+              </Badge>
+            ))}
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {ageGroups.map((ag) => (
-            <Badge key={ag.id} tone="accent">
-              {ag.name}: {summary.byAgeGroup[ag.id] ?? 0}
-            </Badge>
-          ))}
-        </div>
+        {totalCount > 0 ? (
+          <div className="h-1.5 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden flex">
+            <div
+              className="h-full bg-[var(--ok)] transition-all duration-500"
+              style={{ width: `${yesPct}%` }}
+            />
+            <div
+              className="h-full bg-[var(--warn)]/75 transition-all duration-500"
+              style={{ width: `${pendingPct}%` }}
+            />
+          </div>
+        ) : null}
       </Card>
 
       <GuestsClient

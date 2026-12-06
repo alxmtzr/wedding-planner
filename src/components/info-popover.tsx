@@ -5,7 +5,7 @@ import { Info } from "lucide-react";
 import React from "react";
 
 /**
- * Accessible Apple-style (i) info button & callout popover.
+ * Accessible Apple-style (i) info button & Liquid Glass callout popover.
  * Works with tap on mobile and click/keyboard on desktop, with automatic
  * viewport collision padding so it never overflows narrow screens.
  */
@@ -37,11 +37,11 @@ export function InfoPopover({
           sideOffset={8}
           collisionPadding={16}
           onClick={(e) => e.stopPropagation()}
-          className="popover-content z-50 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-[var(--surface)] border border-[var(--separator)] p-3.5 shadow-xl text-xs leading-relaxed text-[var(--foreground)] focus:outline-none"
+          className="popover-content liquid-glass z-50 w-72 max-w-[calc(100vw-2rem)] rounded-2xl p-3.5 text-xs leading-relaxed text-[var(--foreground)] focus:outline-none"
         >
           {title ? <p className="font-semibold mb-1">{title}</p> : null}
           <p className="text-[var(--muted)]">{text}</p>
-          <Popover.Arrow className="fill-[var(--surface)]" />
+          <Popover.Arrow className="fill-[var(--surface-solid)]/80" />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

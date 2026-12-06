@@ -47,7 +47,7 @@ export function CostsCategoriesClient({
   };
 
   return (
-    <Card>
+    <Card className="overflow-hidden">
       <SortableList
         items={rows}
         onReorder={handleReorder}
@@ -60,21 +60,23 @@ export function CostsCategoriesClient({
               : null;
 
           return (
-            <div className="p-3.5 sm:p-4 flex items-center gap-2 sm:gap-3 min-w-0 hover:bg-[var(--surface-subtle)]/50 transition-colors">
+            <div className="p-3.5 sm:p-4 flex items-center gap-2 sm:gap-3 min-w-0 hover:bg-[var(--surface-subtle)]/55 transition-colors">
               {handle}
               <Link
                 href={`/p/${projectId}/costs/${cat.id}`}
-                className="pressable flex-1 min-w-0 flex items-center justify-between gap-2.5"
+                className="pressable group flex-1 min-w-0 flex items-center justify-between gap-2.5"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <span className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-xl bg-[var(--surface-subtle)] inline-flex items-center justify-center text-[var(--accent)]">
-                    <CategoryIcon icon={cat.icon} className="h-4 w-4 sm:h-5 sm:w-5" />
+                  <span className="h-10 w-10 shrink-0 rounded-2xl bg-[var(--accent-soft)] inline-flex items-center justify-center text-[var(--accent)] transition-transform duration-200 group-hover:scale-105">
+                    <CategoryIcon icon={cat.icon} className="h-4.5 w-4.5" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-sm font-semibold truncate">{cat.name}</span>
+                      <span className="text-sm font-semibold tracking-tight truncate">
+                        {cat.name}
+                      </span>
                       {cat.offerCount > 0 ? (
-                        <Badge className="shrink-0">
+                        <Badge tone="accent" className="shrink-0">
                           {tr(t.costs.offersCount, { count: cat.offerCount })}
                         </Badge>
                       ) : null}
@@ -83,7 +85,7 @@ export function CostsCategoriesClient({
                       {cat.subtitle}
                     </p>
                     {pct !== null ? (
-                      <div className="mt-1.5 h-1.5 w-full max-w-44 rounded-full bg-[var(--surface-subtle)] overflow-hidden">
+                      <div className="mt-2 h-1.5 w-full max-w-44 rounded-full bg-[var(--surface-subtle)] overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all duration-500 ${
                             cat.state === "over"
@@ -99,7 +101,7 @@ export function CostsCategoriesClient({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   <div className="text-right">
                     <p className="text-sm font-semibold tabular">
                       {cat.plannedCents > 0
@@ -112,7 +114,7 @@ export function CostsCategoriesClient({
                       </p>
                     ) : null}
                   </div>
-                  <ChevronRight className="h-4 w-4 text-[var(--muted)] shrink-0" />
+                  <ChevronRight className="h-4 w-4 text-[var(--muted)] shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </div>
               </Link>
             </div>
