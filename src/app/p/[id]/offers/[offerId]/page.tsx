@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, Building2, Star } from "lucide-react";
 import { HeadcountModeBanner } from "@/components/headcount-mode-banner";
+import { OfferExportMenu } from "@/components/offer-export-menu";
 import { BackPill, Badge, Card, SectionHeader } from "@/components/ui";
 import { formatMoney } from "@/domain/money";
 import { tr } from "@/i18n";
@@ -123,16 +124,19 @@ export default async function OfferDetailPage({
       <SectionHeader
         title={co.offer.vendorName}
         action={
-          <EditOfferSheet
-            projectId={id}
-            offer={co.offer}
-            isVenueOffer={isVenueOffer}
-            venues={venueOptions}
-            ageGroups={snap.ageGroups}
-            projectHeadcount={snap.projectHeadcount}
-            projectHeadcountTotal={snap.projectHeadcountTotal}
-            t={t}
-          />
+          <div className="flex items-center gap-2">
+            <OfferExportMenu projectId={id} offerId={co.offer.id} t={t} />
+            <EditOfferSheet
+              projectId={id}
+              offer={co.offer}
+              isVenueOffer={isVenueOffer}
+              venues={venueOptions}
+              ageGroups={snap.ageGroups}
+              projectHeadcount={snap.projectHeadcount}
+              projectHeadcountTotal={snap.projectHeadcountTotal}
+              t={t}
+            />
+          </div>
         }
       />
 

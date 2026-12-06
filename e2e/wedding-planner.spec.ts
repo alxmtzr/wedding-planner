@@ -264,6 +264,29 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await expect(page.locator(".sheet-content")).toBeHidden();
   await expect(page.getByText("+ Externe Kosten: 850,00 €")).toBeVisible();
 
+  // Verify Location Cost Breakdown Exports (.xlsx and .txt) on Gutshof Sonnental!
+  await page.getByTestId("offer-export-trigger").click();
+  const xlsxHref = await page.getByTestId("export-xlsx-link").getAttribute("href");
+  const txtHref = await page.getByTestId("export-txt-link").getAttribute("href");
+  expect(xlsxHref).toContain("/export.xlsx");
+  expect(txtHref).toContain("/export.txt");
+
+  const xlsxRes = await page.request.get(xlsxHref!);
+  expect(xlsxRes.status()).toBe(200);
+  expect(xlsxRes.headers()["content-type"]).toContain("spreadsheetml.sheet");
+  const xlsxBody = await xlsxRes.body();
+  expect(xlsxBody[0]).toBe(0x50); // 'P'
+  expect(xlsxBody[1]).toBe(0x4b); // 'K'
+
+  const txtRes = await page.request.get(txtHref!);
+  expect(txtRes.status()).toBe(200);
+  const txtBody = await txtRes.text();
+  expect(txtBody).toContain("KOSTENAUFSTELLUNG LOCATION: GUTSHOF SONNENTAL");
+  expect(txtBody).toContain("Scheunenmiete");
+  expect(txtBody).toContain("Deko & Traubogen extern");
+  expect(txtBody).toContain("GESAMTPAKET LOCATION");
+  await page.keyboard.press("Escape");
+
   // Verify Catering & Essen category page automatically displays items entered inside Locations!
   await page.click('a:has-text("Kosten & Locations")');
   await page.click('a:has-text("Catering & Essen")');

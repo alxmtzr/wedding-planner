@@ -149,6 +149,11 @@ export const en: Dictionary = {
     generalCostsCardHint:
       "Manage venue-independent expenses like rings, attire, photography, or stationery under “All Categories”.",
     openCategoriesView: "Open all categories",
+    exportButton: "Export",
+    exportExcel: "Excel spreadsheet (.xlsx)",
+    exportTxt: "Text file (.txt)",
+    exportCopyTxt: "Copy as text",
+    exportCopied: "Copied!",
     newCategory: "Category",
     categoryName: "Category name",
     categoryBudget: "Category budget (€)",

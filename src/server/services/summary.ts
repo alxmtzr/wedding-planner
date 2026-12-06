@@ -4,6 +4,12 @@ import { daysBetween, todayIso } from "@/domain/dates";
 import { summarizeGuests, type GuestSummary } from "@/domain/guests";
 import { resolveHeadcount, totalHeadcount } from "@/domain/headcount";
 import { computeOffer, type OfferTotals } from "@/domain/offer";
+import {
+  buildExportFilenameBase,
+  exportOfferToTxt,
+  exportOfferToXlsx,
+  type OfferExportInput,
+} from "@/domain/offer-export";
 import { upcomingPayments, upcomingTasks } from "@/domain/schedule";
 import type { Headcount } from "@/domain/types";
 import {
@@ -11,6 +17,7 @@ import {
   findVenueCategoryId,
   type VenuePackageSummary,
 } from "@/domain/venue-package";
+import { getDictionary, type Locale } from "@/i18n";
 import { listAuditFeed, type AuditFeedItem } from "../audit";
 import { listUsers } from "../auth";
 import type { Db } from "../db/client";
@@ -182,5 +189,92 @@ export function exportAllDataJson(db: Db) {
         tasks: listTasks(db, p.id),
       };
     }),
+  };
+}
+
+/** Assembles a complete Venue/Offer export bundle for .xlsx and .txt downloads. */
+export function buildOfferExportBundle(
+  db: Db,
+  projectId: string,
+  offerId: string,
+  locale: Locale = "de",
+  today = todayIso(),
+): { filenameBase: string; xlsx: Uint8Array; txt: string } | null {
+  const snap = getProjectSnapshot(db, projectId, today);
+  if (!snap) return null;
+  const co = snap.offers.find((o) => o.offer.id === offerId);
+  if (!co) return null;
+
+  const t = getDictionary(locale);
+  const isVenueOffer = snap.venueCategoryId === co.offer.categoryId;
+  const pkg = isVenueOffer ? snap.venuePackages[co.offer.id] : undefined;
+  const catNameById = new Map(snap.categories.map((c) => [c.id, c.name]));
+
+  const linkedExternalOffers = isVenueOffer
+    ? snap.offers
+        .filter(
+          (eo) =>
+            eo.offer.categoryId !== snap.venueCategoryId &&
+            eo.offer.venueOfferIds.includes(co.offer.id) &&
+            eo.offer.status !== "rejected" &&
+            (eo.offer.isSelected || eo.offer.status === "booked"),
+        )
+        .map((eo) => ({
+          id: eo.offer.id,
+          vendorName: eo.offer.vendorName,
+          categoryId: eo.offer.categoryId,
+          categoryName: catNameById.get(eo.offer.categoryId) ?? "",
+          status: eo.offer.status,
+          totalCents: eo.totals.totalCents,
+        }))
+    : [];
+
+  const headcountSourceLabel = co.offer.headcountOverride
+    ? t.costs.headcountSourceOverride
+    : snap.project.headcountMode === "confirmed_only"
+      ? t.costs.headcountSourceConfirmed
+      : t.costs.headcountSourceGuestList;
+
+  const coupleLabel = [snap.project.partner1, snap.project.partner2]
+    .filter(Boolean)
+    .join(" & ");
+
+  const exportInput: OfferExportInput = {
+    locale,
+    exportDate: today,
+    projectName: snap.project.name,
+    coupleLabel,
+    weddingDate: snap.project.weddingDate,
+    venueCity: snap.project.venueCity,
+    vendorName: co.offer.vendorName,
+    isVenueOffer,
+    statusLabel: t.costs.statuses[co.offer.status],
+    rating: co.offer.rating,
+    capacity: co.offer.capacity,
+    headcountSourceLabel,
+    ageGroups: snap.ageGroups,
+    headcount: co.headcount,
+    categories: snap.categories.map((c) => ({ id: c.id, name: c.name })),
+    items: co.items,
+    totals: co.totals,
+    packageTotals: pkg ? pkg.mergedTotals : co.totals,
+    venueDirectCents: pkg ? pkg.venueDirectCents : co.totals.totalCents,
+    externalTotalCents: pkg ? pkg.externalTotalCents : 0,
+    linkedExternalOffers,
+    payments: co.payments.map((p) => ({
+      label: p.label,
+      amountCents: p.amountCents,
+      dueDate: p.dueDate,
+      paidAt: p.paidAt,
+    })),
+    pros: co.offer.pros,
+    cons: co.offer.cons,
+    notes: co.offer.notes,
+  };
+
+  return {
+    filenameBase: buildExportFilenameBase(co.offer.vendorName, today),
+    xlsx: exportOfferToXlsx(exportInput),
+    txt: exportOfferToTxt(exportInput),
   };
 }

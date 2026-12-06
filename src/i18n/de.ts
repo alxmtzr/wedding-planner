@@ -147,6 +147,11 @@ export const de = {
     generalCostsCardHint:
       "Kosten wie Trauringe, Outfits, Fotografie oder Papeterie verwaltet ihr unter „Alle Kategorien“.",
     openCategoriesView: "Alle Kategorien öffnen",
+    exportButton: "Exportieren",
+    exportExcel: "Excel-Tabelle (.xlsx)",
+    exportTxt: "Textdatei (.txt)",
+    exportCopyTxt: "Als Text kopieren",
+    exportCopied: "Kopiert!",
     newCategory: "Kategorie",
     categoryName: "Kategoriename",
     categoryBudget: "Kategorie-Budget (€)",

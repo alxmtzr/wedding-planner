@@ -68,7 +68,11 @@ import {
   updateCategory,
   updateProject,
 } from "./services/projects";
-import { exportAllDataJson, getProjectSnapshot } from "./services/summary";
+import {
+  buildOfferExportBundle,
+  exportAllDataJson,
+  getProjectSnapshot,
+} from "./services/summary";
 import {
   applyTaskTemplate,
   createTask,
@@ -405,6 +409,11 @@ describe("server services & database integration", () => {
       expect(listProjects(db, true)).toHaveLength(2);
       const exported = exportAllDataJson(db);
       expect(exported.projects).toHaveLength(2);
+
+      const castleExport = buildOfferExportBundle(db, pid, castleId, "de", "2026-12-06")!;
+      expect(castleExport.filenameBase).toContain("Schloss-Seeblick");
+      expect(castleExport.txt).toContain("SCHLOSS SEEBLICK");
+      expect(castleExport.xlsx[0]).toBe(0x50);
 
       deletePayment(db, sam, balanceId);
       deleteOffer(db, sam, barnId);
