@@ -144,17 +144,29 @@ describe("guests", () => {
     expect(filterGuests(list, {})).toHaveLength(3);
   });
 
-  it("groups guests alphabetically with ungrouped guests at the end", () => {
-    const buckets = groupGuests([
+  it("groups guests alphabetically with ungrouped guests at the end, or respects groupOrder and extraGroups", () => {
+    const list = [
       { firstName: "Clara", rsvp: "pending" as const },
       { firstName: "Ben", groupName: "Kommilitonen", rsvp: "no" as const },
       { firstName: "Anna", groupName: "Familie", rsvp: "yes" as const },
       { firstName: "David", groupName: "Familie", rsvp: "pending" as const },
-    ]);
+    ];
+    const buckets = groupGuests(list);
     expect(buckets.map((b) => [b.groupName, b.expected, b.guests.length])).toEqual([
       ["Familie", 2, 2],
       ["Kommilitonen", 0, 1],
       ["", 1, 1],
+    ]);
+
+    const ordered = groupGuests(list, {
+      groupOrder: ["Kommilitonen", "Familie"],
+      extraGroups: ["Nachbarn", ""],
+    });
+    expect(ordered.map((b) => [b.groupName, b.guests.length])).toEqual([
+      ["Kommilitonen", 1],
+      ["Familie", 2],
+      ["Nachbarn", 0],
+      ["", 1],
     ]);
   });
 });

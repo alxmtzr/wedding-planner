@@ -30,6 +30,7 @@ import {
   listGuests,
   listHouseholds,
   renameGuestGroup,
+  reorderGuests,
   updateGuest,
   updateHousehold,
 } from "./services/guests";
@@ -326,6 +327,18 @@ describe("server services & database integration", () => {
       renameGuestGroup(db, robin, pid, "Freunde Studium", "Kommilitonen");
       expect(listGuests(db, pid).find((g) => g.id === annaId)?.groupName).toBe("Kommilitonen");
       expect(listGuestGroups(db, pid).map((g) => g.name)).toContain("Kommilitonen");
+
+      // Reorder guests & move across groups in a single transaction.
+      const beforeGuests = listGuests(db, pid);
+      const reversedGuests = [...beforeGuests].reverse().map((g, idx) => ({
+        id: g.id,
+        groupName: idx === 0 ? "Ehrengäste" : g.groupName,
+      }));
+      reorderGuests(db, sam, pid, reversedGuests);
+      const afterGuests = listGuests(db, pid);
+      expect(afterGuests.map((g) => g.id)).toEqual(reversedGuests.map((g) => g.id));
+      expect(afterGuests[0]?.groupName).toBe("Ehrengäste");
+      expect(listGuestGroups(db, pid).map((g) => g.name)).toContain("Ehrengäste");
 
       // Switch headcount to guest_list and verify snapshot calculations.
       updateProject(db, sam, pid, { headcountMode: "guest_list" });

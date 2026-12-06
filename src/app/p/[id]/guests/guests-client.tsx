@@ -1,18 +1,43 @@
 "use client";
 
 import {
+  closestCorners,
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  pointerWithin,
+  TouchSensor,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
   CheckSquare,
   ChevronDown,
   Download,
   Edit3,
   FolderKanban,
+  GripVertical,
   List,
   Plus,
   Search,
   Trash2,
   Upload,
 } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
+import React, { useId, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import {
   assignGuestsGroupAction,
   createGuestAction,
@@ -21,6 +46,7 @@ import {
   importGuestsCsvAction,
   quickGuestRsvpAction,
   renameGuestGroupAction,
+  reorderGuestsAction,
   updateGuestAction,
 } from "@/app/actions";
 import { InfoPopover } from "@/components/info-popover";
@@ -56,6 +82,12 @@ export interface HouseholdView {
   name: string;
   address: string;
   memberCount: number;
+}
+
+const GROUP_DROPPABLE_PREFIX = "group:";
+
+function groupDroppableId(groupName: string): string {
+  return `${GROUP_DROPPABLE_PREFIX}${groupName}`;
 }
 
 function GuestFormSheet({
@@ -367,6 +399,113 @@ function FilterSelect({
   );
 }
 
+function DroppableGroupCard({
+  groupName,
+  isEmptyDropZone,
+  emptyLabel,
+  children,
+}: {
+  groupName: string;
+  isEmptyDropZone: boolean;
+  emptyLabel: string;
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: groupDroppableId(groupName) });
+
+  return (
+    <div ref={setNodeRef} className="min-w-0">
+      <Card
+        className={`overflow-hidden transition-all duration-200 ${
+          isOver ? "ring-2 ring-[var(--accent)] bg-[var(--accent-soft)]/30" : ""
+        }`}
+      >
+        {isEmptyDropZone ? (
+          <div className="py-5 px-4 text-center text-xs text-[var(--muted)] border border-dashed border-[var(--accent)]/30 rounded-[21px] m-1">
+            {emptyLabel}
+          </div>
+        ) : (
+          <div className="divide-y divide-[var(--separator)]">{children}</div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function EmptyGroupDropChip({
+  groupName,
+  displayTitle,
+  hint,
+}: {
+  groupName: string;
+  displayTitle: string;
+  hint: string;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: groupDroppableId(groupName) });
+  return (
+    <div
+      ref={setNodeRef}
+      className={`rounded-2xl border border-dashed px-4 py-3 text-xs transition-all duration-150 ${
+        isOver
+          ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] font-semibold scale-[1.02]"
+          : "border-[var(--glass-border)] glass-inset text-[var(--muted)]"
+      }`}
+    >
+      <p className="font-semibold text-[var(--foreground)] truncate">{displayTitle}</p>
+      <p className="text-[11px] truncate mt-0.5">{hint}</p>
+    </div>
+  );
+}
+
+function SortableGuestItem({
+  id,
+  handleLabel,
+  disabled,
+  children,
+}: {
+  id: string;
+  handleLabel: string;
+  disabled: boolean;
+  children: (handle: React.ReactNode | null, isDragging: boolean) => React.ReactNode;
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id, disabled });
+
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition: transition ?? "transform 220ms cubic-bezier(0.32, 0.72, 0, 1)",
+  };
+
+  const handle = disabled ? null : (
+    <button
+      ref={setActivatorNodeRef}
+      type="button"
+      aria-label={handleLabel}
+      {...attributes}
+      {...listeners}
+      className="pressable touch-none p-1.5 -ml-1 rounded-xl text-[var(--muted)]/60 hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-grab active:cursor-grabbing shrink-0"
+    >
+      <GripVertical className="h-4 w-4" />
+    </button>
+  );
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={isDragging ? "opacity-35 bg-[var(--accent-soft)]/40" : ""}
+    >
+      {children(handle, isDragging)}
+    </div>
+  );
+}
+
 export function GuestsClient({
   projectId,
   guests,
@@ -382,9 +521,18 @@ export function GuestsClient({
   households: HouseholdView[];
   t: Dictionary;
 }) {
+  const dndId = useId();
+  const [optimisticGuests, setOptimisticGuests] = useOptimistic(guests);
+  const [dragItems, setDragItems] = useState<GuestView[] | null>(null);
+  const dragItemsRef = useRef<GuestView[] | null>(null);
+  const [activeDragId, setActiveDragId] = useState<string | null>(null);
+  const [dragStartGroups, setDragStartGroups] = useState<string[]>([]);
+
+  const workingGuests = dragItems ?? optimisticGuests;
+
   const hasAnyGroup = useMemo(
-    () => guests.some((g) => g.groupName.trim() !== ""),
-    [guests],
+    () => workingGuests.some((g) => g.groupName.trim() !== ""),
+    [workingGuests],
   );
   const [viewMode, setViewMode] = useState<"grouped" | "list">(
     hasAnyGroup ? "grouped" : "list",
@@ -404,33 +552,205 @@ export function GuestsClient({
   const [bulkResetKey, setBulkResetKey] = useState(0);
   const [pending, startTransition] = useTransition();
 
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 120, tolerance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const collisionDetection: CollisionDetection = (args) => {
+    const pointerHits = pointerWithin(args);
+    if (pointerHits.length > 0) {
+      const guestHit = pointerHits.find(
+        (c) => !String(c.id).startsWith(GROUP_DROPPABLE_PREFIX),
+      );
+      return guestHit ? [guestHit] : pointerHits;
+    }
+    return closestCorners(args);
+  };
+
   const groupNameById = useMemo(
     () => new Map(ageGroups.map((g) => [g.id, g.name])),
     [ageGroups],
   );
 
   const groupSuggestions = useMemo(() => {
-    const set = new Set<string>(preconfiguredGroups);
-    for (const g of guests) {
-      const trimmed = g.groupName.trim();
-      if (trimmed) set.add(trimmed);
+    const ordered: string[] = [];
+    const seen = new Set<string>();
+    for (const g of preconfiguredGroups) {
+      const trimmed = g.trim();
+      if (trimmed && !seen.has(trimmed)) {
+        seen.add(trimmed);
+        ordered.push(trimmed);
+      }
     }
-    return [...set].sort((a, b) => a.localeCompare(b, "de"));
-  }, [preconfiguredGroups, guests]);
+    const extras: string[] = [];
+    for (const g of workingGuests) {
+      const trimmed = g.groupName.trim();
+      if (trimmed && !seen.has(trimmed)) {
+        seen.add(trimmed);
+        extras.push(trimmed);
+      }
+    }
+    extras.sort((a, b) => a.localeCompare(b, "de"));
+    return [...ordered, ...extras];
+  }, [preconfiguredGroups, workingGuests]);
+
+  const hasActiveFilter = Boolean(
+    search.trim() || rsvpFilter || ageFilter || mealFilter || customGroupFilter,
+  );
+
+  // Dragging is enabled whenever we're not in multi-select checkbox mode and not filtering a subset.
+  const dragEnabled = !selecting && !hasActiveFilter;
 
   const visible = useMemo(
     () =>
-      filterGuests(guests, {
+      filterGuests(workingGuests, {
         search,
         rsvp: rsvpFilter || null,
         ageGroupId: ageFilter || null,
         meal: mealFilter || null,
         groupName: customGroupFilter || null,
       }),
-    [guests, search, rsvpFilter, ageFilter, mealFilter, customGroupFilter],
+    [workingGuests, search, rsvpFilter, ageFilter, mealFilter, customGroupFilter],
   );
 
-  const buckets = useMemo(() => groupGuests(visible), [visible]);
+  const buckets = useMemo(
+    () =>
+      groupGuests(visible, {
+        groupOrder: groupSuggestions,
+        extraGroups: activeDragId ? dragStartGroups : undefined,
+      }),
+    [visible, groupSuggestions, activeDragId, dragStartGroups],
+  );
+
+  const emptyDropTargets = useMemo(() => {
+    if (!activeDragId) return [];
+    const shown = new Set(buckets.map((b) => b.groupName));
+    return [...groupSuggestions, ""].filter((g) => !shown.has(g));
+  }, [activeDragId, buckets, groupSuggestions]);
+
+  const activeDraggedGuest = useMemo(
+    () => (activeDragId ? workingGuests.find((g) => g.id === activeDragId) ?? null : null),
+    [activeDragId, workingGuests],
+  );
+
+  const handleDragStart = (event: DragStartEvent) => {
+    const id = String(event.active.id);
+    const snapshot = optimisticGuests.map((g) => ({ ...g }));
+    const initialGroups = [
+      ...new Set(snapshot.map((g) => g.groupName.trim())),
+    ];
+    dragItemsRef.current = snapshot;
+    setDragItems(snapshot);
+    setDragStartGroups(initialGroups);
+    setActiveDragId(id);
+  };
+
+  const handleDragOver = (event: DragOverEvent) => {
+    if (viewMode !== "grouped") return;
+    const current = dragItemsRef.current;
+    if (!current || !event.over) return;
+
+    const activeId = String(event.active.id);
+    const overId = String(event.over.id);
+    if (activeId === overId) return;
+
+    const activeIndex = current.findIndex((g) => g.id === activeId);
+    if (activeIndex === -1) return;
+    const activeGuest = current[activeIndex]!;
+
+    if (overId.startsWith(GROUP_DROPPABLE_PREFIX)) {
+      const targetGroup = overId.slice(GROUP_DROPPABLE_PREFIX.length);
+      if (activeGuest.groupName === targetGroup) return;
+      const updated = { ...activeGuest, groupName: targetGroup };
+      const without = current.filter((g) => g.id !== activeId);
+      let insertAt = without.length;
+      for (let i = without.length - 1; i >= 0; i--) {
+        if (without[i]!.groupName === targetGroup) {
+          insertAt = i + 1;
+          break;
+        }
+      }
+      const next = [...without.slice(0, insertAt), updated, ...without.slice(insertAt)];
+      dragItemsRef.current = next;
+      setDragItems(next);
+      return;
+    }
+
+    const overIndex = current.findIndex((g) => g.id === overId);
+    if (overIndex === -1) return;
+    const overGuest = current[overIndex]!;
+    if (activeGuest.groupName === overGuest.groupName) return;
+
+    const updated = { ...activeGuest, groupName: overGuest.groupName };
+    const without = current.filter((g) => g.id !== activeId);
+    const targetIdx = without.findIndex((g) => g.id === overId);
+    const next = [
+      ...without.slice(0, targetIdx),
+      updated,
+      ...without.slice(targetIdx),
+    ];
+    dragItemsRef.current = next;
+    setDragItems(next);
+  };
+
+  const handleDragCancel = () => {
+    dragItemsRef.current = null;
+    setDragItems(null);
+    setActiveDragId(null);
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const current = dragItemsRef.current ?? optimisticGuests;
+    const { active, over } = event;
+    dragItemsRef.current = null;
+    setDragItems(null);
+    setActiveDragId(null);
+
+    if (!over) return;
+    const activeId = String(active.id);
+    const overId = String(over.id);
+
+    let next = current;
+    if (!overId.startsWith(GROUP_DROPPABLE_PREFIX) && activeId !== overId) {
+      const oldIndex = current.findIndex((g) => g.id === activeId);
+      const newIndex = current.findIndex((g) => g.id === overId);
+      if (oldIndex !== -1 && newIndex !== -1) {
+        const targetGroup =
+          viewMode === "grouped"
+            ? current[newIndex]!.groupName
+            : current[oldIndex]!.groupName;
+        const moved = arrayMove(current, oldIndex, newIndex);
+        next = moved.map((g) =>
+          g.id === activeId ? { ...g, groupName: targetGroup } : g,
+        );
+      }
+    } else if (overId.startsWith(GROUP_DROPPABLE_PREFIX) && viewMode === "grouped") {
+      const targetGroup = overId.slice(GROUP_DROPPABLE_PREFIX.length);
+      const activeGuest = current.find((g) => g.id === activeId);
+      if (activeGuest && activeGuest.groupName !== targetGroup) {
+        const updated = { ...activeGuest, groupName: targetGroup };
+        const without = current.filter((g) => g.id !== activeId);
+        next = [...without, updated];
+      }
+    }
+
+    const changed = next.some(
+      (g, i) =>
+        g.id !== optimisticGuests[i]?.id ||
+        g.groupName !== optimisticGuests[i]?.groupName,
+    );
+    if (!changed) return;
+
+    startTransition(async () => {
+      setOptimisticGuests(next);
+      await reorderGuestsAction(
+        projectId,
+        next.map((g) => ({ id: g.id, groupName: g.groupName })),
+      );
+    });
+  };
 
   const toggleSelectOne = (id: string) => {
     setSelectedIds((prev) =>
@@ -456,14 +776,16 @@ export function GuestsClient({
     });
   };
 
-  const renderGuestRow = (g: GuestView, showGroupBadge: boolean) => {
+  const renderGuestRowContent = (
+    g: GuestView,
+    showGroupBadge: boolean,
+    handle: React.ReactNode | null,
+  ) => {
     const initials = `${g.firstName.charAt(0)}${g.lastName.charAt(0)}`.toUpperCase() || "•";
     return (
-      <div
-        key={g.id}
-        className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0 hover:bg-[var(--surface-subtle)]/45 transition-colors"
-      >
-        <div className="flex items-center gap-3 min-w-0 flex-1 basis-48">
+      <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 min-w-0 hover:bg-[var(--surface-subtle)]/45 transition-colors">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1 basis-48">
+          {handle}
           {selecting ? (
             <input
               type="checkbox"
@@ -801,65 +1123,136 @@ export function GuestsClient({
         </FilterSelect>
       </div>
 
-      {/* Guest list rendering: Grouped vs Flat */}
+      {/* Guest list rendering: Grouped vs Flat with Multi-Container Drag & Drop */}
       {visible.length === 0 ? (
         <Card className="p-10 text-center text-sm text-[var(--muted)]">
           {t.guests.noGuestsYet}
         </Card>
-      ) : viewMode === "grouped" ? (
-        <div className="stagger-children space-y-5">
-          {buckets.map((bucket) => {
-            const title = bucket.groupName || t.guests.ungrouped;
-            return (
-              <section key={bucket.groupName || "__ungrouped__"} className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
-                    <Badge tone={bucket.groupName ? "accent" : "neutral"}>
-                      {bucket.expected} · {bucket.rsvp.yes} {t.guests.rsvps.yes},{" "}
-                      {bucket.rsvp.pending} {t.guests.rsvps.pending}
-                    </Badge>
-                    {bucket.groupName ? (
-                      <RenameGroupSheet
-                        projectId={projectId}
-                        groupName={bucket.groupName}
-                        t={t}
-                      />
-                    ) : null}
-                  </div>
-
-                  {bucket.groupName ? (
-                    <GuestFormSheet
-                      projectId={projectId}
-                      ageGroups={ageGroups}
-                      households={households}
-                      groupSuggestions={groupSuggestions}
-                      defaultGroupName={bucket.groupName}
-                      t={t}
-                      trigger={
-                        <button
-                          type="button"
-                          className="pressable text-xs font-medium text-[var(--accent)] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          <span>{t.guests.addGuest}</span>
-                        </button>
-                      }
-                    />
-                  ) : null}
-                </div>
-
-                <Card className="overflow-hidden divide-y divide-[var(--separator)]">
-                  {bucket.guests.map((g) => renderGuestRow(g, false))}
-                </Card>
-              </section>
-            );
-          })}
-        </div>
       ) : (
-        <Card className="overflow-hidden divide-y divide-[var(--separator)]">
-          {visible.map((g) => renderGuestRow(g, true))}
-        </Card>
+        <DndContext
+          id={dndId}
+          sensors={sensors}
+          collisionDetection={collisionDetection}
+          onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
+          onDragCancel={handleDragCancel}
+          onDragEnd={handleDragEnd}
+        >
+          {viewMode === "grouped" ? (
+            <div className="stagger-children space-y-5">
+              {buckets.map((bucket) => {
+                const title = bucket.groupName || t.guests.ungrouped;
+                return (
+                  <section key={bucket.groupName || "__ungrouped__"} className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
+                        <Badge tone={bucket.groupName ? "accent" : "neutral"}>
+                          {bucket.expected} · {bucket.rsvp.yes} {t.guests.rsvps.yes},{" "}
+                          {bucket.rsvp.pending} {t.guests.rsvps.pending}
+                        </Badge>
+                        {bucket.groupName ? (
+                          <RenameGroupSheet
+                            projectId={projectId}
+                            groupName={bucket.groupName}
+                            t={t}
+                          />
+                        ) : null}
+                      </div>
+
+                      {bucket.groupName ? (
+                        <GuestFormSheet
+                          projectId={projectId}
+                          ageGroups={ageGroups}
+                          households={households}
+                          groupSuggestions={groupSuggestions}
+                          defaultGroupName={bucket.groupName}
+                          t={t}
+                          trigger={
+                            <button
+                              type="button"
+                              className="pressable text-xs font-medium text-[var(--accent)] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              <span>{t.guests.addGuest}</span>
+                            </button>
+                          }
+                        />
+                      ) : null}
+                    </div>
+
+                    <SortableContext
+                      items={bucket.guests.map((g) => g.id)}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      <DroppableGroupCard
+                        groupName={bucket.groupName}
+                        isEmptyDropZone={bucket.guests.length === 0}
+                        emptyLabel={t.guests.dropGuestHere}
+                      >
+                        {bucket.guests.map((g) => (
+                          <SortableGuestItem
+                            key={g.id}
+                            id={g.id}
+                            handleLabel={t.help.dragReorderHint}
+                            disabled={!dragEnabled}
+                          >
+                            {(handle) => renderGuestRowContent(g, false, handle)}
+                          </SortableGuestItem>
+                        ))}
+                      </DroppableGroupCard>
+                    </SortableContext>
+                  </section>
+                );
+              })}
+
+              {emptyDropTargets.length > 0 ? (
+                <div className="grid sm:grid-cols-3 gap-2.5 pt-1">
+                  {emptyDropTargets.map((grp) => (
+                    <EmptyGroupDropChip
+                      key={grp || "__ungrouped_drop__"}
+                      groupName={grp}
+                      displayTitle={grp || t.guests.ungrouped}
+                      hint={t.guests.dropGuestHere}
+                    />
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <SortableContext
+              items={visible.map((g) => g.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              <Card className="overflow-hidden divide-y divide-[var(--separator)]">
+                {visible.map((g) => (
+                  <SortableGuestItem
+                    key={g.id}
+                    id={g.id}
+                    handleLabel={t.help.dragReorderHint}
+                    disabled={!dragEnabled}
+                  >
+                    {(handle) => renderGuestRowContent(g, true, handle)}
+                  </SortableGuestItem>
+                ))}
+              </Card>
+            </SortableContext>
+          )}
+
+          <DragOverlay dropAnimation={{ duration: 200, easing: "cubic-bezier(0.32, 0.72, 0, 1)" }}>
+            {activeDraggedGuest ? (
+              <div className="liquid-glass rounded-2xl px-4 py-3 flex items-center gap-2.5 ring-2 ring-[var(--accent)]/40 shadow-2xl">
+                <GripVertical className="h-4 w-4 text-[var(--accent)] shrink-0" />
+                <span className="text-sm font-semibold tracking-tight">
+                  {activeDraggedGuest.firstName} {activeDraggedGuest.lastName}
+                </span>
+                <Badge tone="accent">
+                  {activeDraggedGuest.groupName || t.guests.ungrouped}
+                </Badge>
+              </div>
+            ) : null}
+          </DragOverlay>
+        </DndContext>
       )}
 
       {/* Households bulk-RSVP helper */}

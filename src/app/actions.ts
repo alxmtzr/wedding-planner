@@ -37,6 +37,7 @@ import {
   deleteHousehold,
   importProjectGuestsCsv,
   renameGuestGroup,
+  reorderGuests,
   updateGuest,
   updateHousehold,
 } from "@/server/services/guests";
@@ -586,6 +587,15 @@ export async function renameGuestGroupFormAction(
 export async function deleteGuestGroupAction(projectId: string, groupId: string) {
   const actor = await requireUser();
   deleteGuestGroup(getDb(), actor, groupId);
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function reorderGuestsAction(
+  projectId: string,
+  ordered: { id: string; groupName?: string }[],
+) {
+  const actor = await requireUser();
+  reorderGuests(getDb(), actor, projectId, ordered);
   revalidatePath(`/p/${projectId}`, "layout");
 }
 

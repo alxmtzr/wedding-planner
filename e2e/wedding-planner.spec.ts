@@ -173,6 +173,37 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await page.check('input[name="glutenFree"]');
   await page.click('button[type="submit"]:has-text("Speichern")');
   await expect(page.getByText("Anna Müller")).toBeVisible();
+  await expect(page.locator(".sheet-content")).toBeHidden();
+
+  // Add second guest in preconfigured group "Familie Sam" and drag Anna across groups into "Familie Sam"
+  await page.locator('button:has-text("Gast hinzufügen")').first().click();
+  await page.fill('input[name="firstName"]', "Ben");
+  await page.fill('input[name="lastName"]', "Weber");
+  await page.selectOption('select[data-combo="groupName"]', "Familie Sam");
+  await page.click('button[type="submit"]:has-text("Speichern")');
+  await expect(page.getByText("Ben Weber")).toBeVisible();
+  await expect(page.locator(".sheet-content")).toBeHidden();
+
+  await page.click('button:has-text("Nach Gruppe")');
+  const guestHandles = page.getByRole("button", {
+    name: "Am Griff ziehen, um die Reihenfolge anzupassen",
+  });
+  const benHandle = await guestHandles.nth(0).boundingBox();
+  const annaHandle = await guestHandles.nth(1).boundingBox();
+  if (benHandle && annaHandle) {
+    await page.mouse.move(
+      annaHandle.x + annaHandle.width / 2,
+      annaHandle.y + annaHandle.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      benHandle.x + benHandle.width / 2,
+      benHandle.y + benHandle.height / 2,
+      { steps: 10 },
+    );
+    await page.mouse.up();
+  }
+  await expect(page.getByText("2 · 1 Zugesagt, 1 Offen")).toBeVisible();
 
   const guestsShot = shotPath("guests-desktop.png");
   if (guestsShot) {

@@ -107,12 +107,20 @@ export interface GuestGroupBucket<T> {
   rsvp: Record<Rsvp, number>;
 }
 
+export interface GroupGuestsOptions {
+  /** Explicit group ordering (e.g. from preconfigured `guest_groups.sort_order`). */
+  groupOrder?: readonly string[];
+  /** Optional empty group names to include (e.g. as drop zones while dragging). */
+  extraGroups?: readonly string[];
+}
+
 /**
- * Partitions guests into custom groups (sorted alphabetically), placing ungrouped
- * guests in a trailing bucket (`groupName: ""`).
+ * Partitions guests into custom groups (respecting `groupOrder` first, then alphabetical),
+ * preserving each guest's relative order within its group and placing ungrouped guests (`""`) last.
  */
 export function groupGuests<T extends { groupName?: string; rsvp: Rsvp }>(
   guests: readonly T[],
+  options?: GroupGuestsOptions,
 ): GuestGroupBucket<T>[] {
   const map = new Map<string, T[]>();
   for (const g of guests) {
@@ -122,9 +130,27 @@ export function groupGuests<T extends { groupName?: string; rsvp: Rsvp }>(
     else map.set(key, [g]);
   }
 
+  if (options?.extraGroups) {
+    for (const raw of options.extraGroups) {
+      const key = raw.trim();
+      if (!map.has(key)) map.set(key, []);
+    }
+  }
+
+  const orderIndex = new Map<string, number>();
+  options?.groupOrder?.forEach((name, idx) => {
+    const trimmed = name.trim();
+    if (trimmed && !orderIndex.has(trimmed)) orderIndex.set(trimmed, idx);
+  });
+
   const keys = [...map.keys()].sort((a, b) => {
     if (a === "") return 1;
     if (b === "") return -1;
+    const ia = orderIndex.get(a);
+    const ib = orderIndex.get(b);
+    if (ia !== undefined && ib !== undefined) return ia - ib;
+    if (ia !== undefined) return -1;
+    if (ib !== undefined) return 1;
     return a.localeCompare(b, "de");
   });
 
