@@ -98,7 +98,8 @@ export const en: Dictionary = {
     declined: "Declined",
     headcountBasis: "Pricing basis: {count} guests ({mode})",
     modePlanned: "Planned count",
-    modeGuestList: "Guest list",
+    modeGuestList: "Expected: Confirmed + Pending",
+    modeConfirmedOnly: "Live: Confirmed only",
     upcomingTasks: "Upcoming Tasks",
     noUpcomingTasks: "No tasks due within the next 14 days.",
     allTasksDone: "All tasks completed",
@@ -209,7 +210,12 @@ export const en: Dictionary = {
     ageGroupEuroLabel: "{name} (€ / pers. · {count})",
     freeGroupsSuffix: "{groups}: €0",
     liveCalculationPreview: "Live calculation",
-    headcountSourceGuestList: "Guest list",
+    headcountBarLabel: "Pricing basis (Guest list)",
+    headcountModeExpected: "Expected ({count})",
+    headcountModeConfirmed: "Confirmed ({count})",
+    headcountEmptyHint: "0 guests — Open guest list",
+    headcountSourceGuestList: "Guest list (Confirmed + Pending)",
+    headcountSourceConfirmed: "Live guests (Confirmed only)",
     headcountSourcePlanned: "Planned count",
     headcountSourceOverride: "Custom offer headcount",
     headcountMismatchBanner:
@@ -305,6 +311,9 @@ export const en: Dictionary = {
       groom: "Groom",
       both: "Both",
     },
+    brideSideCount: "Bride's side: {count}",
+    groomSideCount: "Groom's side: {count}",
+    bothSideCount: "Both: {count}",
     circle: "Group",
     circles: {
       family: "Family",
@@ -352,9 +361,11 @@ export const en: Dictionary = {
   settings: {
     projectTitle: "Project Settings",
     generalSection: "Key Details & Overall Budget",
-    headcountSection: "Headcount for Per-Person Pricing",
-    headcountHelp: "Choose whether offers calculate using planned counts or live guest list numbers (Confirmed + Pending).",
-    ageGroupsSection: "Age Groups & Planned Counts",
+    headcountSection: "Per-Person Pricing Basis (Guest List)",
+    headcountHelp:
+      "All calculations always use your guest list. Choose whether to calculate with all expected guests (Confirmed + Pending) or strictly with live confirmed RSVPs.",
+    ageGroupsSection: "Age Groups",
+    ageGroupGuestsCount: "{expected} expected · {confirmed} confirmed",
     addAgeGroup: "Add age group",
     plannedCount: "Planned count",
     guestGroupsSection: "Preconfigured Guest Groups",
@@ -458,7 +469,7 @@ export const en: Dictionary = {
       "Planned sums all shortlisted (“Active in budget”) and booked offers. Booked counts only confirmed vendors. Paid & Open track your payment progress.",
     headcountBasisTitle: "Headcount Basis for Per-Person Pricing",
     headcountBasis:
-      "Controls how per-person items (menus, drinks packages) are multiplied: either using fixed estimates (Planned count) or live guest list numbers (Confirmed + Pending, excluding Declined). Switchable under Project settings.",
+      "All per-person items always calculate directly from your guest list: either using all expected guests (Confirmed + Pending, excluding Declined) or strictly live confirmed RSVPs.",
     costsArchitectureTitle: "How Categories & Offers Work",
     costsArchitecture:
       "Collect and compare as many quotes per category (e.g. Venue or Photography) as you like. Only your one selected favorite (or booked) offer per category counts toward the overall budget.",

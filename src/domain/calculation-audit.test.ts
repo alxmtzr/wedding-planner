@@ -34,9 +34,10 @@ describe("end-to-end wedding financial audit & anti-surprise invariants", () => 
     { id: "adult", name: "Erwachsener", sortOrder: 2, plannedCount: 70 },
   ];
 
-  // 109 real guests: 89 adults, 19 children, 1 baby (plus 3 declined adults who must NOT be billed!)
+  // 109 expected guests: 60 confirmed adults + 29 pending adults (= 89), 19 confirmed children, 1 confirmed baby (+ 3 declined adults excluded!)
   const realGuestList = [
-    ...Array.from({ length: 89 }, () => ({ ageGroupId: "adult", rsvp: "pending" as const })),
+    ...Array.from({ length: 60 }, () => ({ ageGroupId: "adult", rsvp: "yes" as const })),
+    ...Array.from({ length: 29 }, () => ({ ageGroupId: "adult", rsvp: "pending" as const })),
     ...Array.from({ length: 3 }, () => ({ ageGroupId: "adult", rsvp: "no" as const })),
     ...Array.from({ length: 19 }, () => ({ ageGroupId: "child", rsvp: "yes" as const })),
     { ageGroupId: "baby", rsvp: "yes" as const },
@@ -53,7 +54,7 @@ describe("end-to-end wedding financial audit & anti-surprise invariants", () => 
     expect(parseMoney("0,00")).toBe(0);
   });
 
-  it("computes exact cent-accurate venue totals across planned (76) vs guest_list (109) vs minimum-adult override", () => {
+  it("computes exact cent-accurate venue totals across Expected Guest List (109) vs Live Confirmed Only (80) vs minimum-adult override", () => {
     const venueItems: CostItem[] = [
       makeItem("rent", { categoryId: "location", type: "flat", amountCents: 295_000 }),
       makeItem("cleaning", { categoryId: "location", type: "flat", amountCents: 0 }),
@@ -87,17 +88,21 @@ describe("end-to-end wedding financial audit & anti-surprise invariants", () => 
       }),
     ];
 
-    // 1. Planned mode (70 adults, 6 kids, 0 babies = 76 guests):
+    // 1. Live Confirmed-Only mode (60 yes adults, 19 yes kids, 1 yes baby = 80 confirmed guests):
     // Rent: 2950.00
-    // Menu: 70*45 + 6*22.50 = 3150 + 135 = 3285.00
-    // Canapés: 70*14 + 6*7 = 980 + 42 = 1022.00
-    // Drinks: 70*76 + 6*32 = 5320 + 192 = 5512.00
-    // Total = 12,769.00 € (1,276,900 cents)
-    const plannedHc = resolveHeadcount({ mode: "planned", ageGroups, guests: realGuestList });
-    const plannedTotals = computeOffer(venueItems, plannedHc, 130);
-    expect(plannedTotals.headcount).toBe(76);
-    expect(plannedTotals.totalCents).toBe(1_276_900);
-    expect(plannedTotals.overCapacity).toBe(false);
+    // Menu: 60*45 + 19*22.50 = 2700 + 427.50 = 3127.50
+    // Canapés: 60*14 + 19*7 = 840 + 133 = 973.00
+    // Drinks: 60*76 + 19*32 = 4560 + 608 = 5168.00
+    // Total = 12,218.50 € (1,221,850 cents)
+    const confirmedHc = resolveHeadcount({
+      mode: "confirmed_only",
+      ageGroups,
+      guests: realGuestList,
+    });
+    const confirmedTotals = computeOffer(venueItems, confirmedHc, 130);
+    expect(confirmedTotals.headcount).toBe(80);
+    expect(confirmedTotals.totalCents).toBe(1_221_850);
+    expect(confirmedTotals.overCapacity).toBe(false);
 
     // 2. Live Guest List mode (89 adults, 19 kids, 1 baby = 109 expected; 3 declined excluded!):
     // Rent: 2950.00

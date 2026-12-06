@@ -44,7 +44,7 @@ export const projects = sqliteTable("projects", {
   weddingDate: text("wedding_date"),
   venueCity: text("venue_city").notNull().default(""),
   totalBudgetCents: integer("total_budget_cents"),
-  headcountMode: text("headcount_mode").$type<HeadcountMode>().notNull().default("planned"),
+  headcountMode: text("headcount_mode").$type<HeadcountMode>().notNull().default("guest_list"),
   archivedAt: text("archived_at"),
   ...timestamps,
 });

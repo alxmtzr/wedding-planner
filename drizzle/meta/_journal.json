@@ -36,6 +36,13 @@
       "when": 1796569200000,
       "tag": "0004_venue_scoping_and_external_items",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796572500000,
+      "tag": "0005_guest_list_rsvp_modes",
+      "breakpoints": true
     }
   ]
 }

@@ -23,6 +23,8 @@ export interface GuestSummary {
   glutenFree: number;
   withAllergies: number;
   bySide: Record<Side, number>;
+  /** Expected (non-declined) guests grouped by side (bride / groom / both). */
+  expectedBySide: Record<Side, number>;
   byCircle: Record<Circle, number>;
   invitationsSent: number;
 }
@@ -38,6 +40,7 @@ export function summarizeGuests(guests: readonly GuestLike[]): GuestSummary {
     glutenFree: 0,
     withAllergies: 0,
     bySide: { bride: 0, groom: 0, both: 0 },
+    expectedBySide: { bride: 0, groom: 0, both: 0 },
     byCircle: { family: 0, friends: 0, colleagues: 0, other: 0 },
     invitationsSent: 0,
   };
@@ -48,6 +51,7 @@ export function summarizeGuests(guests: readonly GuestLike[]): GuestSummary {
     if (g.invitationSent) s.invitationsSent += 1;
     if (g.rsvp === "no") continue;
     s.expected += 1;
+    s.expectedBySide[g.side] += 1;
     s.byAgeGroup[g.ageGroupId] = (s.byAgeGroup[g.ageGroupId] ?? 0) + 1;
     s.meals[g.meal] += 1;
     if (g.glutenFree) s.glutenFree += 1;

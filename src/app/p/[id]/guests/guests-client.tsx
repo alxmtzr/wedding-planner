@@ -108,8 +108,20 @@ function groupDroppableId(groupName: string): string {
   return `${GROUP_DROPPABLE_PREFIX}${groupName}`;
 }
 
+function inferSideFromGroup(groupName: string | undefined, p1: string, p2: string): Side {
+  const g = (groupName ?? "").trim().toLowerCase();
+  if (!g) return "both";
+  const n1 = p1.trim().toLowerCase();
+  const n2 = p2.trim().toLowerCase();
+  if ((n1 && g.includes(n1)) || /\bbraut\b|\bbride\b/.test(g)) return "bride";
+  if ((n2 && g.includes(n2)) || /bräutigam|\bgroom\b/.test(g)) return "groom";
+  return "both";
+}
+
 function GuestFormSheet({
   projectId,
+  partner1 = "",
+  partner2 = "",
   ageGroups,
   households,
   groupSuggestions,
@@ -119,6 +131,8 @@ function GuestFormSheet({
   trigger,
 }: {
   projectId: string;
+  partner1?: string;
+  partner2?: string;
   ageGroups: AgeGroup[];
   households: HouseholdView[];
   groupSuggestions: string[];
@@ -128,18 +142,28 @@ function GuestFormSheet({
   trigger: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [sessionKey, setSessionKey] = useState(0);
   const [more, setMore] = useState(false);
   const [deleting, startDelete] = useTransition();
   const defaultAdultId = ageGroups[ageGroups.length - 1]?.id ?? "";
+  const initialSide =
+    existing?.side ?? inferSideFromGroup(defaultGroupName, partner1, partner2);
 
   return (
     <Sheet
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) {
+          setSessionKey((k) => k + 1);
+          setMore(false);
+        }
+        setOpen(nextOpen);
+      }}
       title={existing ? t.common.edit : t.guests.addGuest}
       trigger={trigger}
     >
       <form
+        key={`${existing?.id ?? "new"}-${sessionKey}`}
         action={async (fd) => {
           if (existing) {
             await updateGuestAction(projectId, existing.id, fd);
@@ -199,7 +223,19 @@ function GuestFormSheet({
           />
         </div>
 
-        <div className="grid sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Select
+            name="side"
+            label={t.guests.side}
+            defaultValue={initialSide}
+          >
+            {(["bride", "groom", "both"] as Side[]).map((s) => (
+              <option key={s} value={s}>
+                {t.guests.sides[s]}
+              </option>
+            ))}
+          </Select>
+
           <Select
             name="ageGroupId"
             label={t.guests.ageGroup}
@@ -278,30 +314,17 @@ function GuestFormSheet({
               newLabel={t.pickers.allergyCustom}
               newPlaceholder={t.pickers.allergyCustomPlaceholder}
             />
-            <div className="grid grid-cols-2 gap-3">
-              <Select
-                name="side"
-                label={t.guests.side}
-                defaultValue={existing?.side ?? "both"}
-              >
-                {(["both", "bride", "groom"] as Side[]).map((s) => (
-                  <option key={s} value={s}>
-                    {t.guests.sides[s]}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                name="circle"
-                label={t.guests.circle}
-                defaultValue={existing?.circle ?? "friends"}
-              >
-                {(["family", "friends", "colleagues", "other"] as Circle[]).map((c) => (
-                  <option key={c} value={c}>
-                    {t.guests.circles[c]}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            <Select
+              name="circle"
+              label={t.guests.circle}
+              defaultValue={existing?.circle ?? "friends"}
+            >
+              {(["family", "friends", "colleagues", "other"] as Circle[]).map((c) => (
+                <option key={c} value={c}>
+                  {t.guests.circles[c]}
+                </option>
+              ))}
+            </Select>
             <div className="grid grid-cols-2 gap-3">
               <Input name="phone" label="Phone" defaultValue={existing?.phone ?? ""} />
               <Input
@@ -619,6 +642,8 @@ function SortableGuestItem({
 
 export function GuestsClient({
   projectId,
+  partner1 = "",
+  partner2 = "",
   guests,
   summary,
   ageGroups,
@@ -627,6 +652,8 @@ export function GuestsClient({
   t,
 }: {
   projectId: string;
+  partner1?: string;
+  partner2?: string;
   guests: GuestView[];
   summary: GuestSummary;
   ageGroups: AgeGroup[];
@@ -654,6 +681,7 @@ export function GuestsClient({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [rsvpFilter, setRsvpFilter] = useState<Rsvp | "">("");
+  const [sideFilter, setSideFilter] = useState<Side | "">("");
   const [ageFilter, setAgeFilter] = useState<string>("");
   const [mealFilter, setMealFilter] = useState<Meal | "">("");
   const [customGroupFilter, setCustomGroupFilter] = useState<string>("");
@@ -714,6 +742,7 @@ export function GuestsClient({
 
   const activeFilterCount =
     (rsvpFilter ? 1 : 0) +
+    (sideFilter ? 1 : 0) +
     (customGroupFilter ? 1 : 0) +
     (ageFilter ? 1 : 0) +
     (mealFilter ? 1 : 0);
@@ -726,11 +755,12 @@ export function GuestsClient({
       filterGuests(workingGuests, {
         search,
         rsvp: rsvpFilter || null,
+        side: sideFilter || null,
         ageGroupId: ageFilter || null,
         meal: mealFilter || null,
         groupName: customGroupFilter || null,
       }),
-    [workingGuests, search, rsvpFilter, ageFilter, mealFilter, customGroupFilter],
+    [workingGuests, search, rsvpFilter, sideFilter, ageFilter, mealFilter, customGroupFilter],
   );
 
   const buckets = useMemo(
@@ -897,6 +927,7 @@ export function GuestsClient({
 
   const resetAllFilters = () => {
     setRsvpFilter("");
+    setSideFilter("");
     setCustomGroupFilter("");
     setAgeFilter("");
     setMealFilter("");
@@ -941,6 +972,8 @@ export function GuestsClient({
 
           <GuestFormSheet
             projectId={projectId}
+            partner1={partner1}
+            partner2={partner2}
             ageGroups={ageGroups}
             households={households}
             groupSuggestions={groupSuggestions}
@@ -1109,6 +1142,8 @@ export function GuestsClient({
 
             <GuestFormSheet
               projectId={projectId}
+              partner1={partner1}
+              partner2={partner2}
               ageGroups={ageGroups}
               households={households}
               groupSuggestions={groupSuggestions}
@@ -1187,6 +1222,53 @@ export function GuestsClient({
               className="h-full bg-[var(--warn)]/75 transition-all duration-500"
               style={{ width: `${pendingPct}%` }}
             />
+          </div>
+        ) : null}
+
+        {/* Bride vs. Groom side breakdown (tap to filter) */}
+        {summary.expected > 0 ? (
+          <div
+            data-testid="guests-side-breakdown"
+            className="flex flex-wrap items-center gap-1.5 pt-0.5"
+          >
+            <button
+              type="button"
+              data-testid="side-pill-bride"
+              onClick={() => setSideFilter((prev) => (prev === "bride" ? "" : "bride"))}
+              className={`pressable px-2.5 py-0.5 rounded-full text-[11px] font-medium tabular cursor-pointer transition-colors ${
+                sideFilter === "bride"
+                  ? "btn-primary-glass text-white"
+                  : "btn-secondary-glass text-[var(--foreground)]"
+              }`}
+            >
+              {tr(t.guests.brideSideCount, { count: summary.expectedBySide.bride })}
+            </button>
+            <button
+              type="button"
+              data-testid="side-pill-groom"
+              onClick={() => setSideFilter((prev) => (prev === "groom" ? "" : "groom"))}
+              className={`pressable px-2.5 py-0.5 rounded-full text-[11px] font-medium tabular cursor-pointer transition-colors ${
+                sideFilter === "groom"
+                  ? "btn-primary-glass text-white"
+                  : "btn-secondary-glass text-[var(--foreground)]"
+              }`}
+            >
+              {tr(t.guests.groomSideCount, { count: summary.expectedBySide.groom })}
+            </button>
+            {summary.expectedBySide.both > 0 || sideFilter === "both" ? (
+              <button
+                type="button"
+                data-testid="side-pill-both"
+                onClick={() => setSideFilter((prev) => (prev === "both" ? "" : "both"))}
+                className={`pressable px-2.5 py-0.5 rounded-full text-[11px] font-medium tabular cursor-pointer transition-colors ${
+                  sideFilter === "both"
+                    ? "btn-primary-glass text-white"
+                    : "btn-secondary-glass text-[var(--muted)]"
+                }`}
+              >
+                {tr(t.guests.bothSideCount, { count: summary.expectedBySide.both })}
+              </button>
+            ) : null}
           </div>
         ) : null}
 
@@ -1331,6 +1413,20 @@ export function GuestsClient({
             </FilterSelect>
 
             <FilterSelect
+              value={sideFilter}
+              onChange={(v) => setSideFilter(v as Side | "")}
+            >
+              <option value="">
+                {t.guests.side}: {t.common.all}
+              </option>
+              {(["bride", "groom", "both"] as Side[]).map((s) => (
+                <option key={s} value={s}>
+                  {t.guests.sides[s]}
+                </option>
+              ))}
+            </FilterSelect>
+
+            <FilterSelect
               value={mealFilter}
               onChange={(v) => setMealFilter(v as Meal | "")}
             >
@@ -1449,6 +1545,8 @@ export function GuestsClient({
                       {bucket.groupName ? (
                         <GuestFormSheet
                           projectId={projectId}
+                          partner1={partner1}
+                          partner2={partner2}
                           ageGroups={ageGroups}
                           households={households}
                           groupSuggestions={groupSuggestions}

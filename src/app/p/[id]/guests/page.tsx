@@ -59,6 +59,8 @@ export default async function GuestsPage({
   return (
     <GuestsClient
       projectId={id}
+      partner1={project.partner1}
+      partner2={project.partner2}
       guests={guestViews}
       summary={summary}
       ageGroups={ageGroups}

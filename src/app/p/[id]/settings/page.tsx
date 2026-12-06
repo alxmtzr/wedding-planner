@@ -25,6 +25,7 @@ import { CategoryIcon, ICON_KEYS } from "@/components/category-icon";
 import { ComboSelect } from "@/components/combo-select";
 import { InfoPopover } from "@/components/info-popover";
 import { Button, Card, Input, SectionHeader, Select } from "@/components/ui";
+import { tr } from "@/i18n";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
 import { requireUser } from "@/server/session";
@@ -51,8 +52,16 @@ export default async function ProjectSettingsPage({
   const categories = listCategories(db, id);
   const guests = listGuests(db, id);
   const guestCountByGroup = new Map<string, number>();
+  const expectedByGroup = new Map<string, number>();
+  const confirmedByGroup = new Map<string, number>();
   for (const g of guests) {
     guestCountByGroup.set(g.ageGroupId, (guestCountByGroup.get(g.ageGroupId) ?? 0) + 1);
+    if (g.rsvp !== "no") {
+      expectedByGroup.set(g.ageGroupId, (expectedByGroup.get(g.ageGroupId) ?? 0) + 1);
+    }
+    if (g.rsvp === "yes") {
+      confirmedByGroup.set(g.ageGroupId, (confirmedByGroup.get(g.ageGroupId) ?? 0) + 1);
+    }
   }
 
   return (
@@ -131,10 +140,10 @@ export default async function ProjectSettingsPage({
             </p>
           </div>
           <form action={updateProjectAction.bind(null, id)} className="flex flex-wrap items-end gap-3">
-            <div className="w-full sm:w-72 min-w-0">
+            <div className="w-full sm:w-80 min-w-0">
               <Select name="headcountMode" defaultValue={project.headcountMode}>
-                <option value="planned">{t.dashboard.modePlanned}</option>
                 <option value="guest_list">{t.dashboard.modeGuestList}</option>
+                <option value="confirmed_only">{t.dashboard.modeConfirmedOnly}</option>
               </Select>
             </div>
             <Button type="submit" size="sm">
@@ -165,15 +174,12 @@ export default async function ProjectSettingsPage({
                     <div className="flex-1 min-w-0 basis-32">
                       <Input name="name" defaultValue={ag.name} required />
                     </div>
-                    <div className="w-24 shrink-0">
-                      <Input
-                        name="plannedCount"
-                        type="number"
-                        min={0}
-                        defaultValue={ag.plannedCount}
-                        className="tabular"
-                      />
-                    </div>
+                    <span className="text-xs text-[var(--muted)] tabular shrink-0 px-2">
+                      {tr(t.settings.ageGroupGuestsCount, {
+                        expected: expectedByGroup.get(ag.id) ?? 0,
+                        confirmed: confirmedByGroup.get(ag.id) ?? 0,
+                      })}
+                    </span>
                     <Button type="submit" variant="secondary" size="sm">
                       {t.common.save}
                     </Button>
@@ -205,15 +211,6 @@ export default async function ProjectSettingsPage({
                 }))}
                 newLabel={t.pickers.ageGroupCustom}
                 newPlaceholder={t.pickers.ageGroupCustomPlaceholder}
-              />
-            </div>
-            <div className="w-28 shrink-0">
-              <Input
-                name="plannedCount"
-                type="number"
-                min={0}
-                label={t.settings.plannedCount}
-                defaultValue={0}
               />
             </div>
             <Button type="submit" size="sm">

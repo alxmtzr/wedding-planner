@@ -102,9 +102,9 @@ export default async function OfferDetailPage({
 
   const headcountSourceLabel = co.offer.headcountOverride
     ? t.costs.headcountSourceOverride
-    : snap.project.headcountMode === "guest_list"
-      ? t.costs.headcountSourceGuestList
-      : t.costs.headcountSourcePlanned;
+    : snap.project.headcountMode === "confirmed_only"
+      ? t.costs.headcountSourceConfirmed
+      : t.costs.headcountSourceGuestList;
 
   const headcountBreakdown = snap.ageGroups
     .filter((ag) => (co.headcount[ag.id] ?? 0) > 0)
@@ -139,8 +139,8 @@ export default async function OfferDetailPage({
       <HeadcountModeBanner
         projectId={id}
         headcountMode={snap.project.headcountMode}
-        plannedCount={snap.projectHeadcountTotal}
-        guestListCount={snap.guestSummary.expected}
+        expectedCount={snap.guestSummary.expected}
+        confirmedCount={snap.guestSummary.rsvp.yes}
         hasOfferOverride={Boolean(co.offer.headcountOverride)}
         t={t}
       />

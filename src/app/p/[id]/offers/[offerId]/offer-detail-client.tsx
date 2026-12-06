@@ -1027,9 +1027,7 @@ function EditOfferFormBody({
                 min={0}
                 label={ag.name}
                 defaultValue={
-                  offer.headcountOverride?.[ag.id] ??
-                  projectHeadcount[ag.id] ??
-                  ag.plannedCount
+                  offer.headcountOverride?.[ag.id] ?? projectHeadcount[ag.id] ?? 0
                 }
                 className="bg-[var(--surface-solid)]"
               />

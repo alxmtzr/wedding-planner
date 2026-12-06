@@ -340,8 +340,7 @@ describe("server services & database integration", () => {
       expect(afterGuests[0]?.groupName).toBe("Ehrengäste");
       expect(listGuestGroups(db, pid).map((g) => g.name)).toContain("Ehrengäste");
 
-      // Switch headcount to guest_list and verify snapshot calculations.
-      updateProject(db, sam, pid, { headcountMode: "guest_list" });
+      // Verify default guest_list headcount and confirmed_only mode on snapshot calculations.
       const snap = getProjectSnapshot(db, pid, "2026-12-05")!;
       // Expected guests: Anna (adult, yes) + Tom (adult, yes). Lea declined.
       expect(snap.projectHeadcountTotal).toBe(2);
@@ -350,6 +349,10 @@ describe("server services & database integration", () => {
       expect(snap.budget.paidCents).toBe(250_000);
       expect(snap.budget.openCents).toBe(70_000);
       expect(snap.auditFeed.some((a) => a.actorName === "Robin")).toBe(true);
+
+      updateProject(db, sam, pid, { headcountMode: "confirmed_only" });
+      expect(getProjectSnapshot(db, pid, "2026-12-05")!.projectHeadcountTotal).toBe(2);
+      updateProject(db, sam, pid, { headcountMode: "guest_list" });
 
       // Tasks & template idempotency.
       expect(listTasks(db, pid).length).toBeGreaterThan(35);

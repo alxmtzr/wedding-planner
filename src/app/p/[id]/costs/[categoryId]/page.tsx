@@ -166,8 +166,8 @@ export default async function CategoryDetailPage({
       <HeadcountModeBanner
         projectId={id}
         headcountMode={snap.project.headcountMode}
-        plannedCount={snap.projectHeadcountTotal}
-        guestListCount={snap.guestSummary.expected}
+        expectedCount={snap.guestSummary.expected}
+        confirmedCount={snap.guestSummary.rsvp.yes}
         t={t}
       />
 
