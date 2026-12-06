@@ -40,6 +40,7 @@ export interface OfferSummaryItem {
   missingCategoryNames?: string[];
   venueScopeNames?: string[];
   exportTxt: string;
+  exportTxtDetailed: string;
 }
 
 export interface VenueOption {
@@ -493,6 +494,7 @@ export function CategoryOffersClient({
                       projectId={projectId}
                       offerId={o.id}
                       exportTxt={o.exportTxt}
+                      exportTxtDetailed={o.exportTxtDetailed}
                       compact
                       t={t}
                     />

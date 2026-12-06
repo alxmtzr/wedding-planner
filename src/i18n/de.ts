@@ -152,6 +152,8 @@ export const de = {
     exportTxt: "Textdatei (.txt)",
     exportCopyTxt: "Als Text kopieren",
     exportCopied: "Kopiert!",
+    exportIncludeDetails: "Zusatzinfos einschließen",
+    exportIncludeDetailsHint: "Bewertung, Status, Vor-/Nachteile & Notizen",
     newCategory: "Kategorie",
     categoryName: "Kategoriename",
     categoryBudget: "Kategorie-Budget (€)",

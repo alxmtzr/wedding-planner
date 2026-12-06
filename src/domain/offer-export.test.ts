@@ -187,57 +187,80 @@ describe("Location & Offer cost breakdown exporter (.xlsx and .txt)", () => {
     );
   });
 
-  it("formats a complete, readable .txt breakdown in German and English", () => {
-    const txtDe = exportOfferToTxt(sampleInput);
-    expect(txtDe).toContain("KOSTENAUFSTELLUNG LOCATION: SCHLOSS MÜLLER & SÖHNE");
-    expect(txtDe).toContain("119 Pers. — Gästeliste (Zugesagt + Offen)");
-    expect(txtDe).toContain("Buffet-Pauschale [Catering & Essen]");
-    expect(txtDe).toContain("5.725,00 €");
-    expect(txtDe).toContain("Sektempfang [Getränke]");
-    expect(txtDe).toContain("824,50 €");
-    expect(txtDe).toContain("Feuerwerk [Optional (aus)]");
-    expect(txtDe).toContain("Zwischensumme Location-Angebot");
-    expect(txtDe).toContain("7.499,50 €");
-    expect(txtDe).toContain("2. EXTERNE ZUSATZKOSTEN & ZUGEORDNETE ANGEBOTE");
-    expect(txtDe).toContain("Deko & Traubogen extern [Floristik & Deko · Deko-Verleih]");
-    expect(txtDe).toContain("Mobile Cocktailbar [Getränke]");
-    expect(txtDe).toContain("Zwischensumme Externe Zusatzkosten");
-    expect(txtDe).toContain("1.600,00 €");
-    expect(txtDe).toContain("GESAMTPAKET LOCATION");
-    expect(txtDe).toContain("9.099,50 €");
-    expect(txtDe).toContain("AUFSCHLÜSSELUNG NACH KOSTENART");
-    expect(txtDe).toContain("ZAHLUNGSPLAN");
-    expect(txtDe).toContain("+ Seeblick");
+  it("excludes non-cost metadata (rating, status, pros/cons, notes) by default and includes them only when opted in", () => {
+    const txtClean = exportOfferToTxt(sampleInput);
+    expect(txtClean).toContain("KOSTENAUFSTELLUNG LOCATION: SCHLOSS MÜLLER & SÖHNE");
+    expect(txtClean).toContain("119 Pers. — Gästeliste (Zugesagt + Offen)");
+    expect(txtClean).toContain("Buffet-Pauschale [Catering & Essen]");
+    expect(txtClean).toContain("5.725,00 €");
+    expect(txtClean).toContain("Sektempfang [Getränke]");
+    expect(txtClean).toContain("824,50 €");
+    expect(txtClean).toContain("Feuerwerk [Optional (aus)]");
+    expect(txtClean).toContain("Zwischensumme Location-Angebot");
+    expect(txtClean).toContain("7.499,50 €");
+    expect(txtClean).toContain("2. EXTERNE ZUSATZKOSTEN & ZUGEORDNETE ANGEBOTE");
+    expect(txtClean).toContain("Deko & Traubogen extern [Floristik & Deko · Deko-Verleih]");
+    expect(txtClean).toContain("Mobile Cocktailbar [Getränke]");
+    expect(txtClean).toContain("Zwischensumme Externe Zusatzkosten");
+    expect(txtClean).toContain("1.600,00 €");
+    expect(txtClean).toContain("GESAMTPAKET LOCATION");
+    expect(txtClean).toContain("9.099,50 €");
+    expect(txtClean).toContain("AUFSCHLÜSSELUNG NACH KOSTENART");
+    expect(txtClean).toContain("ZAHLUNGSPLAN");
+
+    // Non-cost details MUST be excluded by default!
+    expect(txtClean).not.toContain("Bewertung");
+    expect(txtClean).not.toContain("5/5");
+    expect(txtClean).not.toContain("Besichtigt");
+    expect(txtClean).not.toContain("Seeblick");
+    expect(txtClean).not.toContain("Sperrstunde");
+    expect(txtClean).not.toContain("Freie Trauung");
+
+    // When includeDetails: true is opted in, pros/cons, rating, status, and notes are included
+    const txtDetailed = exportOfferToTxt({ ...sampleInput, includeDetails: true });
+    expect(txtDetailed).toContain("Status: Besichtigt · Bewertung: 5/5 · Kapazität: max. 130");
+    expect(txtDetailed).toContain("+ Seeblick");
+    expect(txtDetailed).toContain("- Sperrstunde 03:00 Uhr");
+    expect(txtDetailed).toContain("Freie Trauung auf der Wiese möglich.");
 
     const txtEn = exportOfferToTxt({ ...sampleInput, locale: "en" });
     expect(txtEn).toContain("VENUE COST BREAKDOWN: SCHLOSS MÜLLER & SÖHNE");
     expect(txtEn).toContain("TOTAL VENUE PACKAGE");
+    expect(txtEn).not.toContain("Rating");
   });
 
-  it("builds a valid OpenXML .xlsx archive with formulas, cached values, and XML escaping", () => {
-    const xlsx = exportOfferToXlsx(sampleInput);
+  it("builds a valid OpenXML .xlsx archive with clean default vs optional details and dynamic formula row refs", () => {
+    const xlsxClean = exportOfferToXlsx(sampleInput);
     // Standard PKZIP magic header ("PK\x03\x04")
-    expect(xlsx[0]).toBe(0x50);
-    expect(xlsx[1]).toBe(0x4b);
-    expect(xlsx[2]).toBe(0x03);
-    expect(xlsx[3]).toBe(0x04);
+    expect(xlsxClean[0]).toBe(0x50);
+    expect(xlsxClean[1]).toBe(0x4b);
+    expect(xlsxClean[2]).toBe(0x03);
+    expect(xlsxClean[3]).toBe(0x04);
 
     // End of Central Directory record at tail ("PK\x05\x06")
-    const eocdOffset = xlsx.length - 22;
-    expect(xlsx[eocdOffset]).toBe(0x50);
-    expect(xlsx[eocdOffset + 1]).toBe(0x4b);
-    expect(xlsx[eocdOffset + 2]).toBe(0x05);
-    expect(xlsx[eocdOffset + 3]).toBe(0x06);
+    const eocdOffset = xlsxClean.length - 22;
+    expect(xlsxClean[eocdOffset]).toBe(0x50);
+    expect(xlsxClean[eocdOffset + 1]).toBe(0x4b);
+    expect(xlsxClean[eocdOffset + 2]).toBe(0x05);
+    expect(xlsxClean[eocdOffset + 3]).toBe(0x06);
 
-    // Stored archive allows direct UTF-8 inspection of embedded XML parts
-    const decoded = new TextDecoder().decode(xlsx);
-    expect(decoded).toContain("[Content_Types].xml");
-    expect(decoded).toContain("xl/workbook.xml");
-    expect(decoded).toContain("xl/styles.xml");
-    expect(decoded).toContain("xl/worksheets/sheet1.xml");
-    expect(decoded).toContain("Schloss Müller &amp; Söhne");
-    expect(decoded).toContain("<f>SUM(B6:B8)</f><v>119</v>");
-    expect(decoded).toContain("<v>5725</v>");
-    expect(decoded).toContain("<v>9099.5</v>");
+    const decodedClean = new TextDecoder().decode(xlsxClean);
+    expect(decodedClean).toContain("[Content_Types].xml");
+    expect(decodedClean).toContain("xl/workbook.xml");
+    expect(decodedClean).toContain("xl/styles.xml");
+    expect(decodedClean).toContain("xl/worksheets/sheet1.xml");
+    expect(decodedClean).toContain("Schloss Müller &amp; Söhne");
+    expect(decodedClean).toContain("<f>SUM(B5:B7)</f><v>119</v>");
+    expect(decodedClean).toContain("<v>5725</v>");
+    expect(decodedClean).toContain("<v>9099.5</v>");
+    expect(decodedClean).not.toContain("Bewertung");
+    expect(decodedClean).not.toContain("Seeblick");
+
+    const decodedDetailed = new TextDecoder().decode(
+      exportOfferToXlsx({ ...sampleInput, includeDetails: true }),
+    );
+    expect(decodedDetailed).toContain("<f>SUM(B6:B8)</f><v>119</v>");
+    expect(decodedDetailed).toContain("Bewertung: 5/5");
+    expect(decodedDetailed).toContain("Seeblick");
   });
 });

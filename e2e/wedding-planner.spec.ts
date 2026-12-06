@@ -285,6 +285,16 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   expect(txtBody).toContain("Scheunenmiete");
   expect(txtBody).toContain("Deko & Traubogen extern");
   expect(txtBody).toContain("GESAMTPAKET LOCATION");
+  // Default export strictly excludes non-cost metadata (rating 4/5, status)
+  expect(txtBody).not.toContain("Bewertung");
+  expect(txtBody).not.toContain("4/5");
+
+  // Opt-in toggle includes extra details (?details=1)
+  await page.getByTestId("export-include-details").check();
+  const detailedTxtHref = await page.getByTestId("export-txt-link").getAttribute("href");
+  expect(detailedTxtHref).toContain("?details=1");
+  const detailedTxt = await (await page.request.get(detailedTxtHref!)).text();
+  expect(detailedTxt).toContain("Bewertung: 4/5");
 
   // Simulate iOS HTTP LAN context (where navigator.clipboard is undefined) and verify synchronous Copy!
   await page.evaluate(() => {

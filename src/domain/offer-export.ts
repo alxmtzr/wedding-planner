@@ -46,6 +46,11 @@ export interface OfferExportInput {
   pros: readonly string[];
   cons: readonly string[];
   notes: string;
+  /**
+   * When false (the default), exports a pure financial cost breakdown and omits
+   * non-cost metadata such as rating, offer status, capacity, pros/cons, and notes.
+   */
+  includeDetails?: boolean;
 }
 
 const LABELS = {
@@ -254,12 +259,14 @@ export function exportOfferToTxt(input: OfferExportInput): string {
   if (dateCity) lines.push(`${L.weddingDate}: ${dateCity} | ${L.exportDate}: ${input.exportDate}`);
   else lines.push(`${L.exportDate}: ${input.exportDate}`);
 
-  const metaParts = [
-    `${L.status}: ${input.statusLabel}`,
-    input.rating ? `${L.rating}: ${input.rating}/5` : null,
-    input.capacity ? `${L.capacity}: max. ${input.capacity}` : null,
-  ].filter(Boolean);
-  lines.push(metaParts.join(" · "));
+  if (input.includeDetails) {
+    const metaParts = [
+      `${L.status}: ${input.statusLabel}`,
+      input.rating ? `${L.rating}: ${input.rating}/5` : null,
+      input.capacity ? `${L.capacity}: max. ${input.capacity}` : null,
+    ].filter(Boolean);
+    lines.push(metaParts.join(" · "));
+  }
 
   const ageBreakdown = input.ageGroups
     .map((ag) => `${input.headcount[ag.id] ?? 0} ${ag.name}`)
@@ -394,7 +401,10 @@ export function exportOfferToTxt(input: OfferExportInput): string {
     }
   }
 
-  if (input.pros.length > 0 || input.cons.length > 0 || input.notes.trim()) {
+  if (
+    input.includeDetails &&
+    (input.pros.length > 0 || input.cons.length > 0 || input.notes.trim())
+  ) {
     lines.push("");
     lines.push(L.notesSection);
     lines.push(ruleDash);
@@ -464,18 +474,20 @@ export function exportOfferToXlsx(input: OfferExportInput): Uint8Array {
       "subtitle",
     ),
   ]);
-  pushRow([
-    s(
-      [
-        `${L.status}: ${input.statusLabel}`,
-        input.rating ? `${L.rating}: ${input.rating}/5` : null,
-        input.capacity ? `${L.capacity}: max. ${input.capacity}` : null,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      "subtitle",
-    ),
-  ]);
+  if (input.includeDetails) {
+    pushRow([
+      s(
+        [
+          `${L.status}: ${input.statusLabel}`,
+          input.rating ? `${L.rating}: ${input.rating}/5` : null,
+          input.capacity ? `${L.capacity}: max. ${input.capacity}` : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        "subtitle",
+      ),
+    ]);
+  }
   pushRow([]);
 
   // Guest Basis Table (with live SUM formula!)
@@ -773,8 +785,11 @@ export function exportOfferToXlsx(input: OfferExportInput): Uint8Array {
     }
   }
 
-  // Pros / Cons / Notes Section
-  if (input.pros.length > 0 || input.cons.length > 0 || input.notes.trim()) {
+  // Pros / Cons / Notes Section (only when extra details are explicitly opted in)
+  if (
+    input.includeDetails &&
+    (input.pros.length > 0 || input.cons.length > 0 || input.notes.trim())
+  ) {
     pushRow([]);
     pushRow([s(L.notesSection, "sectionHeader"), s("", "sectionHeader")], 20);
     if (input.pros.length > 0) {

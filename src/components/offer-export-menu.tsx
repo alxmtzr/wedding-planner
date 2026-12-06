@@ -60,26 +60,32 @@ export function OfferExportMenu({
   projectId,
   offerId,
   exportTxt,
+  exportTxtDetailed,
   compact = false,
   t,
 }: {
   projectId: string;
   offerId: string;
-  /** Pre-rendered text breakdown so iOS Safari can copy synchronously inside the tap gesture without async fetch! */
+  /** Pure cost breakdown text (default: excludes rating, status, pros/cons, notes). */
   exportTxt: string;
+  /** Extended breakdown text including rating, status, capacity, pros/cons, and notes. */
+  exportTxtDetailed: string;
   compact?: boolean;
   t: Dictionary;
 }) {
   const [open, setOpen] = useState(false);
+  const [includeDetails, setIncludeDetails] = useState(false);
   const [copied, setCopied] = useState(false);
   const [fallbackPreviewOpen, setFallbackPreviewOpen] = useState(false);
 
-  const xlsxHref = `/api/projects/${projectId}/offers/${offerId}/export.xlsx`;
-  const txtHref = `/api/projects/${projectId}/offers/${offerId}/export.txt`;
+  const query = includeDetails ? "?details=1" : "";
+  const xlsxHref = `/api/projects/${projectId}/offers/${offerId}/export.xlsx${query}`;
+  const txtHref = `/api/projects/${projectId}/offers/${offerId}/export.txt${query}`;
+  const activeTxt = includeDetails ? exportTxtDetailed : exportTxt;
 
   const handleCopyTxt = (e: React.MouseEvent<HTMLButtonElement>) => {
     const container = e.currentTarget.parentElement ?? document.body;
-    const ok = copyTextToClipboardSync(exportTxt, container);
+    const ok = copyTextToClipboardSync(activeTxt, container);
     if (ok) {
       setCopied(true);
       setTimeout(() => {
@@ -124,7 +130,7 @@ export function OfferExportMenu({
             align="end"
             sideOffset={8}
             collisionPadding={16}
-            className="popover-content liquid-glass z-50 w-56 rounded-2xl p-1.5 shadow-xl text-xs focus:outline-none"
+            className="popover-content liquid-glass z-50 w-64 rounded-2xl p-2 shadow-xl text-xs focus:outline-none"
           >
             <a
               href={xlsxHref}
@@ -148,8 +154,6 @@ export function OfferExportMenu({
               <span>{t.costs.exportTxt}</span>
             </a>
 
-            <div className="my-1 h-px bg-[var(--separator)]" />
-
             <button
               type="button"
               data-testid="export-copy-txt"
@@ -165,6 +169,26 @@ export function OfferExportMenu({
                 {copied ? t.costs.exportCopied : t.costs.exportCopyTxt}
               </span>
             </button>
+
+            <div className="my-1.5 h-px bg-[var(--separator)]" />
+
+            <label className="px-2.5 py-2 rounded-xl flex items-start gap-2.5 cursor-pointer hover:bg-[var(--surface-subtle)]/60">
+              <input
+                type="checkbox"
+                data-testid="export-include-details"
+                checked={includeDetails}
+                onChange={(e) => setIncludeDetails(e.target.checked)}
+                className="mt-0.5 shrink-0"
+              />
+              <span className="min-w-0 leading-snug">
+                <span className="block font-medium text-[var(--foreground)]">
+                  {t.costs.exportIncludeDetails}
+                </span>
+                <span className="block text-[11px] text-[var(--muted)] mt-0.5">
+                  {t.costs.exportIncludeDetailsHint}
+                </span>
+              </span>
+            </label>
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
@@ -179,7 +203,7 @@ export function OfferExportMenu({
           <Textarea
             readOnly
             rows={12}
-            value={exportTxt}
+            value={activeTxt}
             onFocus={(e) => e.currentTarget.select()}
             className="font-mono text-xs"
           />

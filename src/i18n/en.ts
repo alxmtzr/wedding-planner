@@ -154,6 +154,8 @@ export const en: Dictionary = {
     exportTxt: "Text file (.txt)",
     exportCopyTxt: "Copy as text",
     exportCopied: "Copied!",
+    exportIncludeDetails: "Include extra details",
+    exportIncludeDetailsHint: "Rating, status, pros/cons & notes",
     newCategory: "Category",
     categoryName: "Category name",
     categoryBudget: "Category budget (€)",

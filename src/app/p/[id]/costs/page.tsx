@@ -11,7 +11,10 @@ import { tr } from "@/i18n";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
 import { requireUser } from "@/server/session";
-import { formatSnapshotOfferTxt, getProjectSnapshot } from "@/server/services/summary";
+import {
+  formatSnapshotOfferTxtVariants,
+  getProjectSnapshot,
+} from "@/server/services/summary";
 import {
   CategoryOffersClient,
   NewOfferSheet,
@@ -81,6 +84,8 @@ export default async function CostsOverviewPage({
         eo.offer.status !== "rejected",
     ).length;
 
+    const txtVariants = formatSnapshotOfferTxtVariants(snap, vo.offer.id, locale);
+
     return {
       id: vo.offer.id,
       vendorName: vo.offer.vendorName,
@@ -97,7 +102,8 @@ export default async function CostsOverviewPage({
       itemCount: vo.items.length + linkedCount,
       coveredCategoryNames,
       missingCategoryNames,
-      exportTxt: formatSnapshotOfferTxt(snap, vo.offer.id, locale),
+      exportTxt: txtVariants.clean,
+      exportTxtDetailed: txtVariants.detailed,
     };
   });
 

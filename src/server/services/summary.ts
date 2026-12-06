@@ -198,6 +198,7 @@ export function buildOfferExportInputFromSnapshot(
   offerId: string,
   locale: Locale = "de",
   today = todayIso(),
+  includeDetails = false,
 ): OfferExportInput | null {
   const co = snap.offers.find((o) => o.offer.id === offerId);
   if (!co) return null;
@@ -267,18 +268,23 @@ export function buildOfferExportInputFromSnapshot(
     pros: co.offer.pros,
     cons: co.offer.cons,
     notes: co.offer.notes,
+    includeDetails,
   };
 }
 
-/** Formats plain-text breakdown directly from an already-computed snapshot (for instant synchronous iOS clipboard copy). */
-export function formatSnapshotOfferTxt(
+/** Pre-renders both clean (cost-only) and detailed plain-text breakdowns for synchronous iOS clipboard copy. */
+export function formatSnapshotOfferTxtVariants(
   snap: ProjectSnapshot,
   offerId: string,
   locale: Locale = "de",
   today = todayIso(),
-): string {
-  const input = buildOfferExportInputFromSnapshot(snap, offerId, locale, today);
-  return input ? exportOfferToTxt(input) : "";
+): { clean: string; detailed: string } {
+  const base = buildOfferExportInputFromSnapshot(snap, offerId, locale, today, false);
+  if (!base) return { clean: "", detailed: "" };
+  return {
+    clean: exportOfferToTxt(base),
+    detailed: exportOfferToTxt({ ...base, includeDetails: true }),
+  };
 }
 
 /** Assembles a complete Venue/Offer export bundle for .xlsx and .txt downloads. */
@@ -288,10 +294,17 @@ export function buildOfferExportBundle(
   offerId: string,
   locale: Locale = "de",
   today = todayIso(),
+  includeDetails = false,
 ): { filenameBase: string; xlsx: Uint8Array; txt: string } | null {
   const snap = getProjectSnapshot(db, projectId, today);
   if (!snap) return null;
-  const exportInput = buildOfferExportInputFromSnapshot(snap, offerId, locale, today);
+  const exportInput = buildOfferExportInputFromSnapshot(
+    snap,
+    offerId,
+    locale,
+    today,
+    includeDetails,
+  );
   if (!exportInput) return null;
 
   return {
