@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { HeadcountModeBanner } from "@/components/headcount-mode-banner";
 import { BackPill, Card, SectionHeader } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
 import { getServerI18n } from "@/i18n/server";
@@ -69,6 +70,14 @@ export default async function CompareOffersPage({
       </BackPill>
 
       <SectionHeader title={t.costs.comparisonTitle} />
+
+      <HeadcountModeBanner
+        projectId={id}
+        headcountMode={snap.project.headcountMode}
+        expectedCount={snap.guestSummary.expected}
+        confirmedCount={snap.guestSummary.rsvp.yes}
+        t={t}
+      />
 
       {compared.length < 2 ? (
         <Card className="p-8 text-center text-sm text-[var(--muted)]">

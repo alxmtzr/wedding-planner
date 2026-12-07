@@ -49,24 +49,15 @@ const groups: AgeGroup[] = [
 ];
 
 describe("resolveHeadcount", () => {
-  it("uses planned counts in planned mode", () => {
-    expect(resolveHeadcount({ mode: "planned", ageGroups: groups, guests: [] })).toEqual({
-      baby: 2,
-      child: 10,
-      adult: 80,
+  it("always starts at 0 when the guest list is empty (never uses detached planned counts)", () => {
+    expect(resolveHeadcount({ mode: "guest_list", ageGroups: groups, guests: [] })).toEqual({
+      baby: 0,
+      child: 0,
+      adult: 0,
     });
   });
 
-  it("clamps negative planned counts to zero", () => {
-    const hc = resolveHeadcount({
-      mode: "planned",
-      ageGroups: [{ ...groups[0], plannedCount: -3 }],
-      guests: [],
-    });
-    expect(hc).toEqual({ baby: 0 });
-  });
-
-  it("counts confirmed and pending guests but not declined ones", () => {
+  it("counts confirmed and pending guests in guest_list mode, excluding declined", () => {
     const hc = resolveHeadcount({
       mode: "guest_list",
       ageGroups: groups,
@@ -81,14 +72,29 @@ describe("resolveHeadcount", () => {
     expect(hc).toEqual({ baby: 0, child: 1, adult: 2 });
   });
 
-  it("applies per-offer overrides for single groups", () => {
+  it("counts strictly confirmed (rsvp = yes) guests in confirmed_only mode", () => {
     const hc = resolveHeadcount({
-      mode: "planned",
+      mode: "confirmed_only",
       ageGroups: groups,
-      guests: [],
+      guests: [
+        { ageGroupId: "adult", rsvp: "yes" },
+        { ageGroupId: "adult", rsvp: "pending" },
+        { ageGroupId: "adult", rsvp: "no" },
+        { ageGroupId: "child", rsvp: "pending" },
+        { ageGroupId: "baby", rsvp: "yes" },
+      ],
+    });
+    expect(hc).toEqual({ baby: 1, child: 0, adult: 1 });
+  });
+
+  it("applies per-offer overrides for single groups on top of guest list counts", () => {
+    const hc = resolveHeadcount({
+      mode: "guest_list",
+      ageGroups: groups,
+      guests: [{ ageGroupId: "child", rsvp: "yes" }],
       offerOverride: { adult: 100, unknown: 5, child: -1 },
     });
-    expect(hc).toEqual({ baby: 2, child: 10, adult: 100 });
+    expect(hc).toEqual({ baby: 0, child: 1, adult: 100 });
   });
 
   it("sums the total", () => {

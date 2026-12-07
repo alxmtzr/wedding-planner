@@ -68,7 +68,11 @@ import {
   updateCategory,
   updateProject,
 } from "./services/projects";
-import { exportAllDataJson, getProjectSnapshot } from "./services/summary";
+import {
+  buildOfferExportBundle,
+  exportAllDataJson,
+  getProjectSnapshot,
+} from "./services/summary";
 import {
   applyTaskTemplate,
   createTask,
@@ -340,8 +344,7 @@ describe("server services & database integration", () => {
       expect(afterGuests[0]?.groupName).toBe("Ehrengäste");
       expect(listGuestGroups(db, pid).map((g) => g.name)).toContain("Ehrengäste");
 
-      // Switch headcount to guest_list and verify snapshot calculations.
-      updateProject(db, sam, pid, { headcountMode: "guest_list" });
+      // Verify default guest_list headcount and confirmed_only mode on snapshot calculations.
       const snap = getProjectSnapshot(db, pid, "2026-12-05")!;
       // Expected guests: Anna (adult, yes) + Tom (adult, yes). Lea declined.
       expect(snap.projectHeadcountTotal).toBe(2);
@@ -350,6 +353,10 @@ describe("server services & database integration", () => {
       expect(snap.budget.paidCents).toBe(250_000);
       expect(snap.budget.openCents).toBe(70_000);
       expect(snap.auditFeed.some((a) => a.actorName === "Robin")).toBe(true);
+
+      updateProject(db, sam, pid, { headcountMode: "confirmed_only" });
+      expect(getProjectSnapshot(db, pid, "2026-12-05")!.projectHeadcountTotal).toBe(2);
+      updateProject(db, sam, pid, { headcountMode: "guest_list" });
 
       // Tasks & template idempotency.
       expect(listTasks(db, pid).length).toBeGreaterThan(35);
@@ -402,6 +409,11 @@ describe("server services & database integration", () => {
       expect(listProjects(db, true)).toHaveLength(2);
       const exported = exportAllDataJson(db);
       expect(exported.projects).toHaveLength(2);
+
+      const castleExport = buildOfferExportBundle(db, pid, castleId, "de", "2026-12-06")!;
+      expect(castleExport.filenameBase).toContain("Schloss-Seeblick");
+      expect(castleExport.txt).toContain("SCHLOSS SEEBLICK");
+      expect(castleExport.xlsx[0]).toBe(0x50);
 
       deletePayment(db, sam, balanceId);
       deleteOffer(db, sam, barnId);

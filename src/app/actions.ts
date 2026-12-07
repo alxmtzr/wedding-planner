@@ -213,7 +213,7 @@ export async function updateProjectAction(projectId: string, fd: FormData) {
   const actor = await requireUser();
   const modeRaw = str(fd, "headcountMode");
   const headcountMode: HeadcountMode | undefined =
-    modeRaw === "planned" || modeRaw === "guest_list" ? modeRaw : undefined;
+    modeRaw === "guest_list" || modeRaw === "confirmed_only" ? modeRaw : undefined;
 
   updateProject(getDb(), actor, projectId, {
     name: fd.has("name") ? str(fd, "name") : undefined,

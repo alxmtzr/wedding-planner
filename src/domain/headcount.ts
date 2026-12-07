@@ -12,8 +12,10 @@ export interface HeadcountInput {
 }
 
 /**
- * Resolves how many guests of each age group are used for per-person pricing.
- * In guest list mode, confirmed and pending guests count; declined guests do not.
+ * Resolves how many guests of each age group are used for per-person pricing,
+ * always derived directly from the guest list:
+ * - "guest_list": confirmed ("yes") + pending ("pending") guests; declined ("no") excluded.
+ * - "confirmed_only": strictly confirmed ("yes") guests.
  */
 export function resolveHeadcount({
   mode,
@@ -23,13 +25,12 @@ export function resolveHeadcount({
 }: HeadcountInput): Headcount {
   const result: Headcount = {};
   for (const group of ageGroups) {
-    result[group.id] = mode === "planned" ? Math.max(0, group.plannedCount) : 0;
+    result[group.id] = 0;
   }
-  if (mode === "guest_list") {
-    for (const guest of guests) {
-      if (guest.rsvp === "no") continue;
-      if (guest.ageGroupId in result) result[guest.ageGroupId] += 1;
-    }
+  for (const guest of guests) {
+    if (guest.rsvp === "no") continue;
+    if (mode === "confirmed_only" && guest.rsvp !== "yes") continue;
+    if (guest.ageGroupId in result) result[guest.ageGroupId] += 1;
   }
   if (offerOverride) {
     for (const [groupId, count] of Object.entries(offerOverride)) {

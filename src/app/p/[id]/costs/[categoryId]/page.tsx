@@ -10,7 +10,10 @@ import { tr } from "@/i18n";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
 import { requireUser } from "@/server/session";
-import { getProjectSnapshot } from "@/server/services/summary";
+import {
+  formatSnapshotOfferTxtVariants,
+  getProjectSnapshot,
+} from "@/server/services/summary";
 import {
   CategoryOffersClient,
   NewOfferSheet,
@@ -64,6 +67,7 @@ export default async function CategoryDetailPage({
   const catOffers: OfferSummaryItem[] = snap.offers
     .filter((co) => co.offer.categoryId === categoryId)
     .map((co) => {
+      const txtVariants = formatSnapshotOfferTxtVariants(snap, co.offer.id, locale);
       if (isVenueCategory) {
         const pkg = snap.venuePackages[co.offer.id];
         const merged = pkg ? pkg.mergedTotals : co.totals;
@@ -105,6 +109,8 @@ export default async function CategoryDetailPage({
           itemCount: co.items.length + linkedCount,
           coveredCategoryNames,
           missingCategoryNames,
+          exportTxt: txtVariants.clean,
+          exportTxtDetailed: txtVariants.detailed,
         };
       }
 
@@ -125,6 +131,8 @@ export default async function CategoryDetailPage({
         overCapacity: co.totals.overCapacity,
         itemCount: co.items.length,
         venueScopeNames,
+        exportTxt: txtVariants.clean,
+        exportTxtDetailed: txtVariants.detailed,
       };
     });
 
@@ -166,8 +174,8 @@ export default async function CategoryDetailPage({
       <HeadcountModeBanner
         projectId={id}
         headcountMode={snap.project.headcountMode}
-        plannedCount={snap.projectHeadcountTotal}
-        guestListCount={snap.guestSummary.expected}
+        expectedCount={snap.guestSummary.expected}
+        confirmedCount={snap.guestSummary.rsvp.yes}
         t={t}
       />
 

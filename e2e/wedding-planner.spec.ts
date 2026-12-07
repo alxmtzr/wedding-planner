@@ -76,11 +76,82 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await expect(page.getByText(/Geplant summiert alle favorisierten/)).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // 4. Navigate to Costs -> Location-centric hub -> add two Locations
+  // 4. Guest list first: add Bride & Groom side guests, test side breakdown & cross-group drag-and-drop
+  await page.click('a:has-text("Gäste")');
+  await expect(page).toHaveURL(/\/guests$/);
+  await page.locator('button:has-text("Gast hinzufügen")').first().click();
+  await page.fill('input[name="firstName"]', "Anna");
+  await page.fill('input[name="lastName"]', "Müller");
+  await page.selectOption('select[data-combo="groupName"]', "Familie Sam");
+  await page.selectOption('select[data-combo="groupName"]', "__new__");
+  await page.fill('input[data-combo-input="groupName"]', "Kommilitonen");
+  await page.selectOption('select[name="side"]', "bride");
+  await page.selectOption('select[name="rsvp"]', "yes");
+  await page.selectOption('select[name="meal"]', "vegetarian");
+  await page.selectOption('select[data-combo="householdName"]', "__new__");
+  await page.fill('input[data-combo-input="householdName"]', "Familie Müller");
+  await page.check('input[name="glutenFree"]');
+  await page.click('button[type="submit"]:has-text("Speichern")');
+  await expect(page.getByText("Anna Müller")).toBeVisible();
+  await expect(page.locator(".sheet-content")).toBeHidden();
+
+  // Add second guest on Groom's side (RSVP = pending) in preconfigured group "Familie Sam"
+  await page.locator('button:has-text("Gast hinzufügen")').first().click();
+  await page.fill('input[name="firstName"]', "Ben");
+  await page.fill('input[name="lastName"]', "Weber");
+  await page.selectOption('select[data-combo="groupName"]', "Familie Sam");
+  await page.selectOption('select[name="side"]', "groom");
+  await page.selectOption('select[name="rsvp"]', "pending");
+  await page.click('button[type="submit"]:has-text("Speichern")');
+  await expect(page.getByText("Ben Weber")).toBeVisible();
+  await expect(page.locator(".sheet-content")).toBeHidden();
+
+  // Verify Bride vs. Groom side breakdown pills & quick side filter
+  await expect(page.getByTestId("side-pill-bride")).toContainText("Braut-Seite: 1");
+  await expect(page.getByTestId("side-pill-groom")).toContainText("Bräutigam-Seite: 1");
+  await page.getByTestId("side-pill-bride").click();
+  await expect(page.getByText("Anna Müller")).toBeVisible();
+  await expect(page.getByText("Ben Weber")).toHaveCount(0);
+  await page.getByTestId("side-pill-bride").click();
+  await expect(page.getByText("Ben Weber")).toBeVisible();
+
+  await page.click('button:has-text("Nach Gruppe")');
+  const guestHandles = page.getByRole("button", {
+    name: "Am Griff ziehen, um die Reihenfolge anzupassen",
+  });
+  const benHandle = await guestHandles.nth(0).boundingBox();
+  const annaHandle = await guestHandles.nth(1).boundingBox();
+  if (benHandle && annaHandle) {
+    await page.mouse.move(
+      annaHandle.x + annaHandle.width / 2,
+      annaHandle.y + annaHandle.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      benHandle.x + benHandle.width / 2,
+      benHandle.y + benHandle.height / 2,
+      { steps: 10 },
+    );
+    await page.mouse.up();
+  }
+  const familieSection = page.locator("section", { hasText: "Familie Sam" });
+  await expect(familieSection.getByText("Ben Weber")).toBeVisible();
+  await expect(familieSection.getByText("Anna Müller")).toBeVisible();
+
+  const guestsShot = shotPath("guests-desktop.png");
+  if (guestsShot) {
+    await expect(page.locator(".sheet-content")).toBeHidden();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: guestsShot, fullPage: true });
+  }
+
+  // 5. Navigate to Costs -> Location-centric hub -> always calculates from Guest List (2 expected, 1 confirmed)
   await page.click('a:has-text("Kosten")');
   await expect(page).toHaveURL(/\/costs$/);
+  await expect(page.getByTestId("hc-mode-expected")).toContainText("Erwartet (2)");
+  await expect(page.getByTestId("hc-mode-confirmed")).toContainText("Nur Zugesagt (1)");
 
-  // Location 1: Schloss Seeblick (created directly from the Locations hub!)
+  // Location 1: Schloss Seeblick
   await page.locator('button:has-text("Location hinzufügen")').first().click();
   await page.fill('input[name="vendorName"]', "Schloss Seeblick");
   await page.selectOption('select[name="status"]', "visited");
@@ -103,8 +174,8 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await page.selectOption('select[name="categoryId"]', { label: "Catering & Essen" });
   await page.fill('input[name="amount"]', "115");
   await page.click('button:has-text("Kinder 50 %, Babys 0 €")');
-  // Live preview shows exact calculation before saving (70*115 + 6*57.50 = 8,395.00 €)
-  await expect(page.getByTestId("live-item-preview")).toContainText("8.395,00");
+  // Live preview shows exact calculation from Guest List before saving (2 adults * 115 € = 230,00 €)
+  await expect(page.getByTestId("live-item-preview")).toContainText("230,00");
   await page.click('button[type="submit"]:has-text("Speichern")');
   await expect(page.getByText("Menü & Getränke")).toBeVisible();
 
@@ -115,25 +186,36 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await page.selectOption('select[name="categoryId"]', { label: "Getränke" });
   await page.fill('input[name="amount"]', "8,50");
   await page.click('button:has-text("Nur Erwachsene")');
-  await expect(page.getByTestId("live-item-preview")).toContainText("595,00");
+  await expect(page.getByTestId("live-item-preview")).toContainText("17,00");
   await page.click('button[type="submit"]:has-text("Speichern")');
   await expect(page.locator(".sheet-content")).toBeHidden();
   await expect(page.getByRole("main").getByText("Sektempfang")).toBeVisible();
-  await expect(page.getByRole("main").getByText(/Erwachsener: 70 × 8,50/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/Erwachsener: 2 × 8,50/)).toBeVisible();
 
   await page.click('button:has-text("Position hinzufügen")');
-  // Verify form opened completely fresh (empty amount, default type flat)
   await expect(page.locator('input[name="amount"]')).toHaveValue("");
   await page.fill('input[name="label"]', "Longdrinks ab 21 Uhr");
   await page.selectOption('select[name="type"]', "per_person");
   await page.selectOption('select[name="categoryId"]', { label: "Getränke" });
   await page.fill('input[name="amount"]', "17,50");
   await page.click('button:has-text("Nur Erwachsene")');
-  await expect(page.getByTestId("live-item-preview")).toContainText("1.225,00");
+  await expect(page.getByTestId("live-item-preview")).toContainText("35,00");
   await page.click('button[type="submit"]:has-text("Speichern")');
   await expect(page.locator(".sheet-content")).toBeHidden();
   await expect(page.getByRole("main").getByText("Longdrinks ab 21 Uhr")).toBeVisible();
-  await expect(page.getByRole("main").getByText(/Erwachsener: 70 × 17,50/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/Erwachsener: 2 × 17,50/)).toBeVisible();
+
+  // Test 1-click live RSVP calculation toggle: "Nur Zugesagt (1)" vs "Erwartet (2)"!
+  await page.getByTestId("hc-mode-confirmed").click();
+  await expect(page.getByText("Pro Gast (1 Pers.)")).toBeVisible();
+  await expect(page.getByText(/1 Erwachsener — Live-Gäste \(Nur Zugesagt\)/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/Erwachsener: 1 × 8,50/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/Erwachsener: 1 × 17,50/)).toBeVisible();
+
+  // Switch back to all Expected guests (Confirmed + Pending = 2)
+  await page.getByTestId("hc-mode-expected").click();
+  await expect(page.getByText("Pro Gast (2 Pers.)")).toBeVisible();
+  await expect(page.getByRole("main").getByText(/Erwachsener: 2 × 8,50/)).toBeVisible();
 
   // Add included (€0) sound system via quick preset
   await page.click('button:has-text("Position hinzufügen")');
@@ -182,6 +264,46 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await expect(page.locator(".sheet-content")).toBeHidden();
   await expect(page.getByText("+ Externe Kosten: 850,00 €")).toBeVisible();
 
+  // Verify Location Cost Breakdown Exports (.xlsx and .txt) on Gutshof Sonnental!
+  await page.getByTestId("offer-export-trigger").click();
+  const xlsxHref = await page.getByTestId("export-xlsx-link").getAttribute("href");
+  const txtHref = await page.getByTestId("export-txt-link").getAttribute("href");
+  expect(xlsxHref).toContain("/export.xlsx");
+  expect(txtHref).toContain("/export.txt");
+
+  const xlsxRes = await page.request.get(xlsxHref!);
+  expect(xlsxRes.status()).toBe(200);
+  expect(xlsxRes.headers()["content-type"]).toContain("spreadsheetml.sheet");
+  const xlsxBody = await xlsxRes.body();
+  expect(xlsxBody[0]).toBe(0x50); // 'P'
+  expect(xlsxBody[1]).toBe(0x4b); // 'K'
+
+  const txtRes = await page.request.get(txtHref!);
+  expect(txtRes.status()).toBe(200);
+  const txtBody = await txtRes.text();
+  expect(txtBody).toContain("KOSTENAUFSTELLUNG LOCATION: GUTSHOF SONNENTAL");
+  expect(txtBody).toContain("Scheunenmiete");
+  expect(txtBody).toContain("Deko & Traubogen extern");
+  expect(txtBody).toContain("GESAMTPAKET LOCATION");
+  // Default export strictly excludes non-cost metadata (rating 4/5, status)
+  expect(txtBody).not.toContain("Bewertung");
+  expect(txtBody).not.toContain("4/5");
+
+  // Opt-in toggle includes extra details (?details=1)
+  await page.getByTestId("export-include-details").check();
+  const detailedTxtHref = await page.getByTestId("export-txt-link").getAttribute("href");
+  expect(detailedTxtHref).toContain("?details=1");
+  const detailedTxt = await (await page.request.get(detailedTxtHref!)).text();
+  expect(detailedTxt).toContain("Bewertung: 4/5");
+
+  // Simulate iOS HTTP LAN context (where navigator.clipboard is undefined) and verify synchronous Copy!
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+  });
+  await page.getByTestId("export-copy-txt").click();
+  await expect(page.getByTestId("export-copy-txt")).toContainText("Kopiert!");
+  await page.keyboard.press("Escape");
+
   // Verify Catering & Essen category page automatically displays items entered inside Locations!
   await page.click('a:has-text("Kosten & Locations")');
   await page.click('a:has-text("Catering & Essen")');
@@ -198,7 +320,7 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
     .getAttribute("href");
   const locCatUrl = locationCategoryLink ?? categoryUrl;
 
-  // 5. Compare both venues side by side directly from Costs hub (includes Gutshof's external Decor!)
+  // 6. Compare both venues side by side directly from Costs hub (includes Gutshof's external Decor!)
   await page.click('a:has-text("Locations vergleichen")');
   await expect(page).toHaveURL(/\/costs\/compare/);
   const compareUrl = page.url();
@@ -210,72 +332,6 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
 
   const compareShot = shotPath("comparison-desktop.png");
   if (compareShot) await page.screenshot({ path: compareShot, fullPage: true });
-
-  // 6. Guest list: select preconfigured group from dropdown & create new household via dropdown
-  await page.click('a:has-text("Gäste")');
-  await expect(page).toHaveURL(/\/guests$/);
-  await page.locator('button:has-text("Gast hinzufügen")').first().click();
-  await page.fill('input[name="firstName"]', "Anna");
-  await page.fill('input[name="lastName"]', "Müller");
-  // Preconfigured group "Familie Sam" is available directly in the dropdown!
-  await page.selectOption('select[data-combo="groupName"]', "Familie Sam");
-  // Also test "+ Neue Gruppe…" inline creation via dropdown:
-  await page.selectOption('select[data-combo="groupName"]', "__new__");
-  await page.fill('input[data-combo-input="groupName"]', "Kommilitonen");
-  await page.selectOption('select[name="rsvp"]', "yes");
-  await page.selectOption('select[name="meal"]', "vegetarian");
-  await page.selectOption('select[data-combo="householdName"]', "__new__");
-  await page.fill('input[data-combo-input="householdName"]', "Familie Müller");
-  await page.check('input[name="glutenFree"]');
-  await page.click('button[type="submit"]:has-text("Speichern")');
-  await expect(page.getByText("Anna Müller")).toBeVisible();
-  await expect(page.locator(".sheet-content")).toBeHidden();
-
-  // Add second guest in preconfigured group "Familie Sam" and drag Anna across groups into "Familie Sam"
-  await page.locator('button:has-text("Gast hinzufügen")').first().click();
-  await page.fill('input[name="firstName"]', "Ben");
-  await page.fill('input[name="lastName"]', "Weber");
-  await page.selectOption('select[data-combo="groupName"]', "Familie Sam");
-  await page.click('button[type="submit"]:has-text("Speichern")');
-  await expect(page.getByText("Ben Weber")).toBeVisible();
-  await expect(page.locator(".sheet-content")).toBeHidden();
-
-  await page.click('button:has-text("Nach Gruppe")');
-  const guestHandles = page.getByRole("button", {
-    name: "Am Griff ziehen, um die Reihenfolge anzupassen",
-  });
-  const benHandle = await guestHandles.nth(0).boundingBox();
-  const annaHandle = await guestHandles.nth(1).boundingBox();
-  if (benHandle && annaHandle) {
-    await page.mouse.move(
-      annaHandle.x + annaHandle.width / 2,
-      annaHandle.y + annaHandle.height / 2,
-    );
-    await page.mouse.down();
-    await page.mouse.move(
-      benHandle.x + benHandle.width / 2,
-      benHandle.y + benHandle.height / 2,
-      { steps: 10 },
-    );
-    await page.mouse.up();
-  }
-  const familieSection = page.locator("section", { hasText: "Familie Sam" });
-  await expect(familieSection.getByText("Ben Weber")).toBeVisible();
-  await expect(familieSection.getByText("Anna Müller")).toBeVisible();
-
-  const guestsShot = shotPath("guests-desktop.png");
-  if (guestsShot) {
-    await expect(page.locator(".sheet-content")).toBeHidden();
-    await page.waitForTimeout(250);
-    await page.screenshot({ path: guestsShot, fullPage: true });
-  }
-
-  // Verify adding guests automatically switched project headcount to live Guest List (2 Pers. instead of 76!)
-  await page.goto(firstOfferUrl);
-  await expect(page.getByText("Pro Gast (2 Pers.)")).toBeVisible();
-  await expect(page.getByText(/2 Erwachsener — Gästeliste/)).toBeVisible();
-  await expect(page.getByText(/Erwachsener: 2 × 8,50/)).toBeVisible();
-  await expect(page.getByText(/Erwachsener: 2 × 17,50/)).toBeVisible();
 
   // 7. Tasks: reorder via drag handle & tick off a task
   await page.click('a:has-text("Aufgaben")');
@@ -385,7 +441,73 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
     }
   }
 
-  // 10. Mobile PWA Pull-to-Refresh touch gesture at top of page
+  // 10. Dynamic Light & Dark Mode App Icons (metadata links, live matchMedia sync, <picture> brand icon & PWA manifest)
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(projectUrl);
+  await expect(
+    page.locator('head link[rel="icon"][media="(prefers-color-scheme: light)"]').first(),
+  ).toHaveAttribute("href", /favicon-light|icon-light/);
+  await expect(
+    page.locator('head link[rel="icon"][media="(prefers-color-scheme: dark)"]').first(),
+  ).toHaveAttribute("href", /favicon-dark|icon-dark/);
+  await expect(page.locator('head link[data-dynamic-icon="favicon"]')).toHaveAttribute(
+    "href",
+    "/favicon-light-64.png",
+  );
+  await expect(page.locator('head link[data-dynamic-icon="apple"]')).toHaveAttribute(
+    "href",
+    "/apple-touch-icon-light.png",
+  );
+  await expect
+    .poll(() =>
+      page
+        .getByTestId("app-brand-icon")
+        .first()
+        .locator("img")
+        .evaluate((el: HTMLImageElement) => el.currentSrc),
+    )
+    .toContain("/icon-light-192.png");
+
+  // Toggle OS preference to Dark Mode live without page reload
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator('head link[data-dynamic-icon="favicon"]')).toHaveAttribute(
+    "href",
+    "/favicon-dark-64.png",
+  );
+  await expect(page.locator('head link[data-dynamic-icon="apple"]')).toHaveAttribute(
+    "href",
+    "/apple-touch-icon-dark.png",
+  );
+  await expect
+    .poll(() =>
+      page
+        .getByTestId("app-brand-icon")
+        .first()
+        .locator("img")
+        .evaluate((el: HTMLImageElement) => el.currentSrc),
+    )
+    .toContain("/icon-dark-192.png");
+
+  // Verify manifest & icon assets respond 200 OK
+  const manifestRes = await page.request.get("/manifest.webmanifest");
+  expect(manifestRes.status()).toBe(200);
+  const manifestJson = await manifestRes.json();
+  expect(manifestJson.icons.map((i: { src: string }) => i.src)).toEqual(
+    expect.arrayContaining(["/icon.svg", "/icon-light-512.png", "/icon-dark-512.png"]),
+  );
+  for (const assetPath of [
+    "/icon.svg",
+    "/apple-touch-icon-light.png",
+    "/apple-touch-icon-dark.png",
+    "/favicon-light-64.png",
+    "/favicon-dark-64.png",
+  ]) {
+    const assetRes = await page.request.get(assetPath);
+    expect(assetRes.status()).toBe(200);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+
+  // 11. Mobile PWA Pull-to-Refresh touch gesture at top of page
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto(projectUrl);
   await page.evaluate(() => {

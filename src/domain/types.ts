@@ -13,7 +13,12 @@ export type Meal = "unknown" | "regular" | "vegetarian" | "vegan";
 export type Side = "bride" | "groom" | "both";
 export type Circle = "family" | "friends" | "colleagues" | "other";
 
-export type HeadcountMode = "planned" | "guest_list";
+/**
+ * Guest-list headcount modes:
+ * - "guest_list": all expected guests on the guest list (Confirmed + Pending; Declined excluded)
+ * - "confirmed_only": strictly live confirmed guests (RSVP === "yes")
+ */
+export type HeadcountMode = "guest_list" | "confirmed_only";
 
 export type OfferStatus = "requested" | "quoted" | "visited" | "booked" | "rejected";
 

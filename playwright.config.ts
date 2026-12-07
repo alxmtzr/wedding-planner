@@ -40,7 +40,7 @@ export default defineConfig({
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
     : {
-        command: "pnpm dev -p 3188",
+        command: "rm -f /tmp/wp-playwright-e2e.db* && pnpm dev -p 3188",
         url: "http://localhost:3188/api/health",
         reuseExistingServer: false,
         env: {

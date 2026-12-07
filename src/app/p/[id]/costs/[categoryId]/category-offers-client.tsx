@@ -13,6 +13,7 @@ import {
 import { useState, useTransition } from "react";
 import { createOfferAction, selectOfferAction } from "@/app/actions";
 import { InfoPopover } from "@/components/info-popover";
+import { OfferExportMenu } from "@/components/offer-export-menu";
 import { Sheet } from "@/components/sheet";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
@@ -38,6 +39,8 @@ export interface OfferSummaryItem {
   coveredCategoryNames?: string[];
   missingCategoryNames?: string[];
   venueScopeNames?: string[];
+  exportTxt: string;
+  exportTxtDetailed: string;
 }
 
 export interface VenueOption {
@@ -477,15 +480,25 @@ export function CategoryOffersClient({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-3 hairline-t">
-                  <Link
-                    href={`/p/${projectId}/offers/${o.id}`}
-                    className="pressable group text-xs font-semibold text-[var(--accent)] inline-flex items-center gap-1 hover:underline"
-                  >
-                    <span>
-                      {t.costs.itemsTitle} ({o.itemCount})
-                    </span>
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
-                  </Link>
+                  <div className="inline-flex items-center gap-2">
+                    <Link
+                      href={`/p/${projectId}/offers/${o.id}`}
+                      className="pressable group text-xs font-semibold text-[var(--accent)] inline-flex items-center gap-1 hover:underline"
+                    >
+                      <span>
+                        {t.costs.itemsTitle} ({o.itemCount})
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                    </Link>
+                    <OfferExportMenu
+                      projectId={projectId}
+                      offerId={o.id}
+                      exportTxt={o.exportTxt}
+                      exportTxtDetailed={o.exportTxtDetailed}
+                      compact
+                      t={t}
+                    />
+                  </div>
                   {o.status !== "rejected" ? (
                     <div className="inline-flex items-center gap-1">
                       <InfoPopover

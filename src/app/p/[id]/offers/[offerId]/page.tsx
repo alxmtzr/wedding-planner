@@ -2,13 +2,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, Building2, Star } from "lucide-react";
 import { HeadcountModeBanner } from "@/components/headcount-mode-banner";
+import { OfferExportMenu } from "@/components/offer-export-menu";
 import { BackPill, Badge, Card, SectionHeader } from "@/components/ui";
 import { formatMoney } from "@/domain/money";
 import { tr } from "@/i18n";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
 import { requireUser } from "@/server/session";
-import { getProjectSnapshot } from "@/server/services/summary";
+import {
+  formatSnapshotOfferTxtVariants,
+  getProjectSnapshot,
+} from "@/server/services/summary";
 import {
   EditOfferSheet,
   OfferItemsAndPaymentsClient,
@@ -102,9 +106,9 @@ export default async function OfferDetailPage({
 
   const headcountSourceLabel = co.offer.headcountOverride
     ? t.costs.headcountSourceOverride
-    : snap.project.headcountMode === "guest_list"
-      ? t.costs.headcountSourceGuestList
-      : t.costs.headcountSourcePlanned;
+    : snap.project.headcountMode === "confirmed_only"
+      ? t.costs.headcountSourceConfirmed
+      : t.costs.headcountSourceGuestList;
 
   const headcountBreakdown = snap.ageGroups
     .filter((ag) => (co.headcount[ag.id] ?? 0) > 0)
@@ -113,6 +117,7 @@ export default async function OfferDetailPage({
 
   const heroTotalCents = venuePkg ? venuePkg.packageTotalCents : co.totals.totalCents;
   const heroPerGuestCents = venuePkg ? venuePkg.packagePerGuestCents : co.totals.perGuestCents;
+  const txtVariants = formatSnapshotOfferTxtVariants(snap, co.offer.id, locale);
 
   return (
     <div className="space-y-5 min-w-0">
@@ -123,24 +128,33 @@ export default async function OfferDetailPage({
       <SectionHeader
         title={co.offer.vendorName}
         action={
-          <EditOfferSheet
-            projectId={id}
-            offer={co.offer}
-            isVenueOffer={isVenueOffer}
-            venues={venueOptions}
-            ageGroups={snap.ageGroups}
-            projectHeadcount={snap.projectHeadcount}
-            projectHeadcountTotal={snap.projectHeadcountTotal}
-            t={t}
-          />
+          <div className="flex items-center gap-2">
+            <OfferExportMenu
+              projectId={id}
+              offerId={co.offer.id}
+              exportTxt={txtVariants.clean}
+              exportTxtDetailed={txtVariants.detailed}
+              t={t}
+            />
+            <EditOfferSheet
+              projectId={id}
+              offer={co.offer}
+              isVenueOffer={isVenueOffer}
+              venues={venueOptions}
+              ageGroups={snap.ageGroups}
+              projectHeadcount={snap.projectHeadcount}
+              projectHeadcountTotal={snap.projectHeadcountTotal}
+              t={t}
+            />
+          </div>
         }
       />
 
       <HeadcountModeBanner
         projectId={id}
         headcountMode={snap.project.headcountMode}
-        plannedCount={snap.projectHeadcountTotal}
-        guestListCount={snap.guestSummary.expected}
+        expectedCount={snap.guestSummary.expected}
+        confirmedCount={snap.guestSummary.rsvp.yes}
         hasOfferOverride={Boolean(co.offer.headcountOverride)}
         t={t}
       />

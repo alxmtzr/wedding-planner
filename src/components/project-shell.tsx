@@ -6,12 +6,12 @@ import {
   CheckSquare,
   ChevronDown,
   Euro,
-  Heart,
   LayoutDashboard,
   SlidersHorizontal,
   UserCog,
   Users,
 } from "lucide-react";
+import { AppBrandIcon } from "./app-brand-icon";
 import { LocaleToggle } from "./locale-toggle";
 import type { Dictionary, Locale } from "@/i18n";
 
@@ -84,9 +84,7 @@ export function ProjectShell({
             title={t.nav.allProjects}
           >
             <span className="inline-flex items-center gap-2.5 min-w-0">
-              <span className="h-8 w-8 shrink-0 rounded-[11px] btn-primary-glass inline-flex items-center justify-center">
-                <Heart className="h-4 w-4 fill-white/25" />
-              </span>
+              <AppBrandIcon size="md" />
               <span className="truncate text-sm font-semibold tracking-tight">
                 {project.name}
               </span>
@@ -156,9 +154,7 @@ export function ProjectShell({
             href="/projects"
             className="pressable inline-flex items-center gap-2 min-w-0 flex-1 text-sm font-semibold tracking-tight py-1"
           >
-            <span className="h-7 w-7 shrink-0 rounded-[9px] btn-primary-glass inline-flex items-center justify-center">
-              <Heart className="h-3.5 w-3.5 fill-white/25" />
-            </span>
+            <AppBrandIcon size="sm" />
             <span className="truncate">{project.name}</span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
           </Link>

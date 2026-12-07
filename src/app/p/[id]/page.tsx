@@ -206,6 +206,15 @@ export default async function ProjectDashboardPage({
                 {guestSummary.rsvp.pending} {t.dashboard.pending} ·{" "}
                 {guestSummary.rsvp.no} {t.dashboard.declined}
               </p>
+              {guestSummary.expected > 0 ? (
+                <p className="text-[11px] text-[var(--muted)] mt-1 tabular">
+                  {tr(t.guests.brideSideCount, { count: guestSummary.expectedBySide.bride })} ·{" "}
+                  {tr(t.guests.groomSideCount, { count: guestSummary.expectedBySide.groom })}
+                  {guestSummary.expectedBySide.both > 0
+                    ? ` · ${tr(t.guests.bothSideCount, { count: guestSummary.expectedBySide.both })}`
+                    : ""}
+                </p>
+              ) : null}
             </div>
             {totalInvited > 0 ? (
               <div className="h-1.5 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden flex">
@@ -223,8 +232,8 @@ export default async function ProjectDashboardPage({
               {tr(t.dashboard.headcountBasis, {
                 count: snap.projectHeadcountTotal,
                 mode:
-                  project.headcountMode === "planned"
-                    ? t.dashboard.modePlanned
+                  project.headcountMode === "confirmed_only"
+                    ? t.dashboard.modeConfirmedOnly
                     : t.dashboard.modeGuestList,
               })}
             </p>

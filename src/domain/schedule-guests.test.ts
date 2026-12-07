@@ -122,6 +122,7 @@ describe("guests", () => {
     expect(s.glutenFree).toBe(1);
     expect(s.withAllergies).toBe(1);
     expect(s.bySide).toEqual({ bride: 1, groom: 1, both: 2 });
+    expect(s.expectedBySide).toEqual({ bride: 1, groom: 1, both: 1 });
     expect(s.byCircle.family).toBe(1);
     expect(s.invitationsSent).toBe(1);
   });
