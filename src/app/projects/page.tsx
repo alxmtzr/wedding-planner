@@ -4,12 +4,12 @@ import {
   ArchiveRestore,
   ArrowRight,
   Calendar,
-  Heart,
   LogOut,
   MapPin,
   Settings,
 } from "lucide-react";
 import { logoutAction, toggleArchiveProjectAction } from "@/app/actions";
+import { AppBrandIcon } from "@/components/app-brand-icon";
 import { LocaleToggle } from "@/components/locale-toggle";
 import { Badge, Button, Card, SectionHeader } from "@/components/ui";
 import { daysBetween, todayIso } from "@/domain/dates";
@@ -36,9 +36,7 @@ export default async function ProjectsPage() {
       <div className="sticky top-3 z-20 px-3 sm:px-4">
         <header className="mx-auto max-w-4xl rounded-full liquid-glass px-3.5 h-13 flex items-center justify-between gap-3">
           <div className="inline-flex items-center gap-2.5 font-semibold text-sm tracking-tight min-w-0">
-            <span className="h-8 w-8 shrink-0 rounded-full btn-primary-glass inline-flex items-center justify-center">
-              <Heart className="h-3.5 w-3.5 fill-white/25" />
-            </span>
+            <AppBrandIcon size="md" />
             <span className="truncate">{t.appName}</span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">

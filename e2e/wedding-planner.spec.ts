@@ -441,7 +441,73 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
     }
   }
 
-  // 10. Mobile PWA Pull-to-Refresh touch gesture at top of page
+  // 10. Dynamic Light & Dark Mode App Icons (metadata links, live matchMedia sync, <picture> brand icon & PWA manifest)
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto(projectUrl);
+  await expect(
+    page.locator('head link[rel="icon"][media="(prefers-color-scheme: light)"]').first(),
+  ).toHaveAttribute("href", /favicon-light|icon-light/);
+  await expect(
+    page.locator('head link[rel="icon"][media="(prefers-color-scheme: dark)"]').first(),
+  ).toHaveAttribute("href", /favicon-dark|icon-dark/);
+  await expect(page.locator('head link[data-dynamic-icon="favicon"]')).toHaveAttribute(
+    "href",
+    "/favicon-light-64.png",
+  );
+  await expect(page.locator('head link[data-dynamic-icon="apple"]')).toHaveAttribute(
+    "href",
+    "/apple-touch-icon-light.png",
+  );
+  await expect
+    .poll(() =>
+      page
+        .getByTestId("app-brand-icon")
+        .first()
+        .locator("img")
+        .evaluate((el: HTMLImageElement) => el.currentSrc),
+    )
+    .toContain("/icon-light-192.png");
+
+  // Toggle OS preference to Dark Mode live without page reload
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator('head link[data-dynamic-icon="favicon"]')).toHaveAttribute(
+    "href",
+    "/favicon-dark-64.png",
+  );
+  await expect(page.locator('head link[data-dynamic-icon="apple"]')).toHaveAttribute(
+    "href",
+    "/apple-touch-icon-dark.png",
+  );
+  await expect
+    .poll(() =>
+      page
+        .getByTestId("app-brand-icon")
+        .first()
+        .locator("img")
+        .evaluate((el: HTMLImageElement) => el.currentSrc),
+    )
+    .toContain("/icon-dark-192.png");
+
+  // Verify manifest & icon assets respond 200 OK
+  const manifestRes = await page.request.get("/manifest.webmanifest");
+  expect(manifestRes.status()).toBe(200);
+  const manifestJson = await manifestRes.json();
+  expect(manifestJson.icons.map((i: { src: string }) => i.src)).toEqual(
+    expect.arrayContaining(["/icon.svg", "/icon-light-512.png", "/icon-dark-512.png"]),
+  );
+  for (const assetPath of [
+    "/icon.svg",
+    "/apple-touch-icon-light.png",
+    "/apple-touch-icon-dark.png",
+    "/favicon-light-64.png",
+    "/favicon-dark-64.png",
+  ]) {
+    const assetRes = await page.request.get(assetPath);
+    expect(assetRes.status()).toBe(200);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+
+  // 11. Mobile PWA Pull-to-Refresh touch gesture at top of page
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto(projectUrl);
   await page.evaluate(() => {

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { Heart } from "lucide-react";
+import { AppBrandIcon } from "@/components/app-brand-icon";
 import { LocaleToggle } from "@/components/locale-toggle";
 import { Card } from "@/components/ui";
 import { getServerI18n } from "@/i18n/server";
@@ -22,9 +22,7 @@ export default async function LoginPage() {
       <div className="animate-page w-full max-w-sm space-y-6">
         <div className="flex items-center justify-between px-1">
           <div className="inline-flex items-center gap-2.5 text-sm font-semibold tracking-tight">
-            <span className="h-9 w-9 rounded-[12px] btn-primary-glass inline-flex items-center justify-center">
-              <Heart className="h-4 w-4 fill-white/25" />
-            </span>
+            <AppBrandIcon size="lg" />
             <span>{t.appName}</span>
           </div>
           <LocaleToggle locale={locale} />
