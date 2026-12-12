@@ -20,18 +20,23 @@ import {
   NewOfferSheet,
   type OfferSummaryItem,
 } from "./[categoryId]/category-offers-client";
+import { ContributionsClient } from "./contributions-client";
 import { CostsCategoriesClient, type CategoryRowView } from "./costs-categories-client";
+import { CostsTabsClient } from "./costs-tabs-client";
 import { NewCategorySheet } from "./new-category-sheet";
 
 export const dynamic = "force-dynamic";
 
 export default async function CostsOverviewPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
   await requireUser();
   const { id } = await params;
+  const { tab } = await searchParams;
   const snap = getProjectSnapshot(getDb(), id);
   if (!snap) notFound();
 
@@ -164,9 +169,13 @@ export default async function CostsOverviewPage({
     };
   });
 
+  const hasContributions = snap.budget.contributionsCents > 0;
+  const effectivePlanned = hasContributions
+    ? snap.budget.netPlannedCents
+    : snap.budget.plannedCents;
   const overallPct =
     snap.budget.totalBudgetCents && snap.budget.totalBudgetCents > 0
-      ? Math.min(100, Math.round((snap.budget.plannedCents / snap.budget.totalBudgetCents) * 100))
+      ? Math.max(0, Math.min(100, Math.round((effectivePlanned / snap.budget.totalBudgetCents) * 100)))
       : null;
 
   return (
@@ -195,16 +204,23 @@ export default async function CostsOverviewPage({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-1 text-xs font-medium text-[var(--muted)]">
-              <span className="truncate">{t.dashboard.planned}</span>
+              <span className="truncate">
+                {hasContributions ? t.dashboard.netPlanned : t.dashboard.planned}
+              </span>
               <InfoPopover
                 title={t.help.budgetOverviewTitle}
                 text={t.help.budgetOverview}
               />
             </div>
             <p className="text-xl sm:text-2xl font-semibold tracking-tight tabular mt-1 truncate">
-              {formatMoney(snap.budget.plannedCents, locale, false)}
+              {formatMoney(effectivePlanned, locale, false)}
             </p>
-            {snap.budget.totalBudgetCents !== null ? (
+            {hasContributions ? (
+              <p className="text-[11px] text-[var(--ok)] font-medium tabular truncate">
+                {formatMoney(snap.budget.plannedCents, locale, false)} −{" "}
+                {formatMoney(snap.budget.contributionsCents, locale, false)}
+              </p>
+            ) : snap.budget.totalBudgetCents !== null ? (
               <p className="text-[11px] text-[var(--muted)] tabular truncate">
                 {t.dashboard.budgetLimit}: {formatMoney(snap.budget.totalBudgetCents, locale, false)}
               </p>
@@ -261,68 +277,94 @@ export default async function CostsOverviewPage({
         </Card>
       ) : null}
 
-      {/* 1. Primary Location-Centric Hub & Side-by-Side Comparison */}
-      {venueCatId ? (
-        <section className="space-y-3.5 min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="min-w-0">
-              <Link
-                href={`/p/${id}/costs/${venueCatId}`}
-                className="text-base font-semibold tracking-tight inline-flex items-center gap-2 hover:text-[var(--accent)] transition-colors"
-              >
-                <Building2 className="h-4 w-4 text-[var(--accent)] shrink-0" />
-                <span>{t.costs.tabLocations}</span>
-              </Link>
-              <p className="text-xs text-[var(--muted)] mt-0.5 leading-relaxed">
-                {t.costs.locationsSubtitle}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {venueSummaryItems.length >= 2 ? (
-                <Link
-                  href={`/p/${id}/costs/compare?categoryId=${venueCatId}`}
-                  className="pressable min-h-9 px-3.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--accent)]/16"
-                >
-                  <Columns2 className="h-3.5 w-3.5 shrink-0" />
-                  <span>{t.costs.compareLocations}</span>
-                </Link>
-              ) : null}
-              <NewOfferSheet
+      <CostsTabsClient
+        initialTab={tab === "contributions" ? "contributions" : "expenses"}
+        contributionsTotalCents={snap.budget.contributionsCents}
+        locale={locale}
+        t={t}
+        expensesView={
+          <div className="space-y-6 min-w-0">
+            {/* 1. Primary Location-Centric Hub & Side-by-Side Comparison */}
+            {venueCatId ? (
+              <section className="space-y-3.5 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <Link
+                      href={`/p/${id}/costs/${venueCatId}`}
+                      className="text-base font-semibold tracking-tight inline-flex items-center gap-2 hover:text-[var(--accent)] transition-colors"
+                    >
+                      <Building2 className="h-4 w-4 text-[var(--accent)] shrink-0" />
+                      <span>{t.costs.tabLocations}</span>
+                    </Link>
+                    <p className="text-xs text-[var(--muted)] mt-0.5 leading-relaxed">
+                      {t.costs.locationsSubtitle}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {venueSummaryItems.length >= 2 ? (
+                      <Link
+                        href={`/p/${id}/costs/compare?categoryId=${venueCatId}`}
+                        className="pressable min-h-9 px-3.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--accent)]/16"
+                      >
+                        <Columns2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>{t.costs.compareLocations}</span>
+                      </Link>
+                    ) : null}
+                    <NewOfferSheet
+                      projectId={id}
+                      categoryId={venueCatId}
+                      isVenueCategory
+                      t={t}
+                    />
+                  </div>
+                </div>
+
+                <CategoryOffersClient
+                  projectId={id}
+                  categoryId={venueCatId}
+                  isVenueCategory
+                  offers={venueSummaryItems}
+                  hideCompareToolbar
+                  locale={locale}
+                  t={t}
+                />
+              </section>
+            ) : null}
+
+            {/* 2. All Cost Categories (including items contributed by Venues + venue-independent expenses) */}
+            <section className="space-y-3 min-w-0">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <h2 className="text-base font-semibold tracking-tight">
+                  {t.costs.tabCategories}
+                </h2>
+                <NewCategorySheet projectId={id} t={t} />
+              </div>
+              <CostsCategoriesClient
                 projectId={id}
-                categoryId={venueCatId}
-                isVenueCategory
+                initialCategories={rows}
+                locale={locale}
                 t={t}
               />
-            </div>
+            </section>
           </div>
-
-          <CategoryOffersClient
+        }
+        contributionsView={
+          <ContributionsClient
             projectId={id}
-            categoryId={venueCatId}
-            isVenueCategory
-            offers={venueSummaryItems}
-            hideCompareToolbar
+            contributions={snap.contributions.map((c) => ({
+              id: c.id,
+              label: c.label,
+              amountCents: c.amountCents,
+              receivedAt: c.receivedAt,
+              notes: c.notes,
+            }))}
+            totalCents={snap.budget.contributionsCents}
+            receivedCents={snap.budget.contributionsReceivedCents}
             locale={locale}
             t={t}
           />
-        </section>
-      ) : null}
-
-      {/* 2. All Cost Categories (including items contributed by Venues + venue-independent expenses) */}
-      <section className="space-y-3 min-w-0">
-        <div className="flex items-center justify-between gap-2 px-0.5">
-          <h2 className="text-base font-semibold tracking-tight">
-            {t.costs.tabCategories}
-          </h2>
-          <NewCategorySheet projectId={id} t={t} />
-        </div>
-        <CostsCategoriesClient
-          projectId={id}
-          initialCategories={rows}
-          locale={locale}
-          t={t}
-        />
-      </section>
+        }
+      />
     </div>
   );
 }

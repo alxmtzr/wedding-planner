@@ -21,6 +21,7 @@ import { getDictionary, type Locale } from "@/i18n";
 import { listAuditFeed, type AuditFeedItem } from "../audit";
 import { listUsers } from "../auth";
 import type { Db } from "../db/client";
+import { listContributions } from "./contributions";
 import { listGuestGroups, listGuests, listHouseholds } from "./guests";
 import { listCostItemsForOffers, listOffersForProject, listPaymentsForOffers } from "./offers";
 import { getProject, listAgeGroups, listCategories, listProjects } from "./projects";
@@ -43,6 +44,7 @@ export interface ProjectSnapshot {
   projectHeadcount: Headcount;
   projectHeadcountTotal: number;
   offers: ComputedOffer[];
+  contributions: ReturnType<typeof listContributions>;
   budget: BudgetSummary;
   guestSummary: GuestSummary;
   countdownDays: number | null;
@@ -73,6 +75,7 @@ export function getProjectSnapshot(
   const offerIds = rawOffers.map((o) => o.id);
   const allItems = listCostItemsForOffers(db, offerIds);
   const allPayments = listPaymentsForOffers(db, offerIds);
+  const allContributions = listContributions(db, projectId);
   const allTasks = listTasks(db, projectId);
 
   const projectHeadcount = resolveHeadcount({
@@ -138,6 +141,10 @@ export function getProjectSnapshot(
       amountCents: p.amountCents,
       paidAt: p.paidAt,
     })),
+    allContributions.map((c) => ({
+      amountCents: c.amountCents,
+      receivedAt: c.receivedAt,
+    })),
   );
 
   const vendorByOfferId = new Map(rawOffers.map((o) => [o.id, o.vendorName]));
@@ -155,6 +162,7 @@ export function getProjectSnapshot(
     projectHeadcount,
     projectHeadcountTotal: totalHeadcount(projectHeadcount),
     offers: computedOffers,
+    contributions: allContributions,
     budget,
     guestSummary: summarizeGuests(guests),
     countdownDays: project.weddingDate ? daysBetween(today, project.weddingDate) : null,
@@ -183,6 +191,7 @@ export function exportAllDataJson(db: Db) {
         offers,
         costItems: listCostItemsForOffers(db, offerIds),
         payments: listPaymentsForOffers(db, offerIds),
+        contributions: listContributions(db, p.id),
         guestGroups: listGuestGroups(db, p.id),
         households: listHouseholds(db, p.id),
         guests: listGuests(db, p.id),

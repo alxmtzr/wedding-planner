@@ -4,6 +4,12 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { listAuditFeed, recordAudit } from "./audit";
 import {
+  createContribution,
+  deleteContribution,
+  listContributions,
+  updateContribution,
+} from "./services/contributions";
+import {
   authenticateUser,
   countUsers,
   createSession,
@@ -426,6 +432,24 @@ describe("server services & database integration", () => {
       expect(castleExport.filenameBase).toContain("Schloss-Seeblick");
       expect(castleExport.txt).toContain("SCHLOSS SEEBLICK");
       expect(castleExport.xlsx[0]).toBe(0x50);
+
+      // Flat financial contributions (gifts & family support) offset planned net costs.
+      const contribId = createContribution(db, sam, {
+        projectId: pid,
+        label: "Zuschuss Eltern",
+        amountCents: 100_000,
+        receivedAt: "2026-12-05",
+      });
+      updateContribution(db, robin, contribId, { amountCents: 120_000 });
+      expect(listContributions(db, pid)).toHaveLength(1);
+      const snapWithContrib = getProjectSnapshot(db, pid, "2026-12-05")!;
+      expect(snapWithContrib.budget.contributionsCents).toBe(120_000);
+      expect(snapWithContrib.budget.contributionsReceivedCents).toBe(120_000);
+      expect(snapWithContrib.budget.netPlannedCents).toBe(
+        snapWithContrib.budget.plannedCents - 120_000,
+      );
+      deleteContribution(db, sam, contribId);
+      expect(listContributions(db, pid)).toHaveLength(0);
 
       deletePayment(db, sam, balanceId);
       deleteOffer(db, sam, barnId);

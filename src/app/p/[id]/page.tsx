@@ -36,9 +36,13 @@ export default async function ProjectDashboardPage({
   const { project, budget, guestSummary } = snap;
   const couple = [project.partner1, project.partner2].filter(Boolean).join(" & ");
 
+  const hasContributions = budget.contributionsCents > 0;
+  const effectivePlanned = hasContributions
+    ? budget.netPlannedCents
+    : budget.plannedCents;
   const budgetRatio =
     budget.totalBudgetCents && budget.totalBudgetCents > 0
-      ? Math.min(1, budget.plannedCents / budget.totalBudgetCents)
+      ? Math.max(0, Math.min(1, effectivePlanned / budget.totalBudgetCents))
       : 0;
   const ringCircumference = 2 * Math.PI * 36;
   const ringOffset = ringCircumference * (1 - budgetRatio);
@@ -119,9 +123,16 @@ export default async function ProjectDashboardPage({
             </div>
             <Link href={`/p/${id}/costs`} className="block space-y-2 min-w-0">
               <p className="text-[26px] leading-tight font-semibold tracking-[-0.024em] tabular truncate">
-                {formatMoney(budget.plannedCents, locale, false)}
+                {formatMoney(effectivePlanned, locale, false)}
               </p>
               <div className="text-xs text-[var(--muted)] space-y-0.5 tabular">
+                {hasContributions ? (
+                  <p className="truncate text-[var(--ok)] font-medium">
+                    {tr(t.dashboard.contributionsIncludedHint, {
+                      amount: formatMoney(budget.contributionsCents, locale, false),
+                    })}
+                  </p>
+                ) : null}
                 <p className="truncate">
                   {t.dashboard.booked}: {formatMoney(budget.bookedCents, locale, false)}
                 </p>
@@ -174,7 +185,7 @@ export default async function ProjectDashboardPage({
                 />
               </svg>
               <span className="absolute text-xs font-semibold tabular">
-                {Math.round((budget.plannedCents / budget.totalBudgetCents) * 100)}%
+                {Math.round((effectivePlanned / budget.totalBudgetCents) * 100)}%
               </span>
             </Link>
           ) : null}

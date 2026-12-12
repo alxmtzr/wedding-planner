@@ -165,6 +165,22 @@ export const payments = sqliteTable(
   (t) => [index("payments_offer_idx").on(t.offerId)],
 );
 
+export const contributions = sqliteTable(
+  "contributions",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    amountCents: integer("amount_cents").notNull().default(0),
+    receivedAt: text("received_at"),
+    notes: text("notes").notNull().default(""),
+    ...timestamps,
+  },
+  (t) => [index("contributions_project_idx").on(t.projectId)],
+);
+
 export const guestGroups = sqliteTable(
   "guest_groups",
   {
