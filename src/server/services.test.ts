@@ -41,6 +41,7 @@ import {
   deleteCostItem,
   deleteOffer,
   deletePayment,
+  duplicateOffer,
   getOffer,
   listCostItemsForOffers,
   listOffersForCategory,
@@ -383,6 +384,17 @@ describe("server services & database integration", () => {
       const reversedItemIds = [...castleItems].reverse().map((i) => i.id);
       reorderCostItems(db, sam, castleId, reversedItemIds);
       expect(listCostItemsForOffers(db, [castleId]).map((i) => i.id)).toEqual(reversedItemIds);
+
+      // Duplicate individual offer ("what-if" scenario): clones items, resets booked->quoted & unselected.
+      const castleVariantId = duplicateOffer(db, sam, castleId);
+      const castleVariant = getOffer(db, castleVariantId)!;
+      expect(castleVariant.vendorName).toBe("Schloss Seeblick (Variante)");
+      expect(castleVariant.status).toBe("quoted");
+      expect(castleVariant.isSelected).toBe(false);
+      expect(getOffer(db, castleId)!.isSelected).toBe(true);
+      expect(listCostItemsForOffers(db, [castleVariantId])).toHaveLength(castleItems.length);
+      expect(listPaymentsForOffers(db, [castleVariantId])).toHaveLength(0);
+      deleteOffer(db, sam, castleVariantId);
 
       const currentCats = listCategories(db, pid);
       const swappedCatIds = [currentCats[1].id, currentCats[0].id, ...currentCats.slice(2).map((c) => c.id)];

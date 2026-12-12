@@ -37,6 +37,8 @@ export default async function TasksPage({
     id: tk.id,
     title: tk.title,
     notes: tk.notes,
+    dueDate: tk.dueDate,
+    relativeOffsetDays: tk.relativeOffsetDays,
     effectiveDue: resolveTaskDueDate(tk, project.weddingDate),
     assigneeId: tk.assigneeId,
     assigneeName: tk.assigneeId ? (userNameById.get(tk.assigneeId) ?? null) : null,

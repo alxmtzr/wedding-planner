@@ -116,7 +116,9 @@ export default async function CostsOverviewPage({
     totals: vo.totals,
   }));
 
-  const rows: CategoryRowView[] = snap.categories.map((cat) => {
+  const rows: CategoryRowView[] = snap.categories
+    .filter((cat) => cat.id !== venueCatId)
+    .map((cat) => {
     const catOffers = snap.offers.filter((o) => o.offer.categoryId === cat.id);
     const activeOffer = catOffers.find((o) => isActiveOffer(o.offer));
     const venueContribs =
@@ -178,7 +180,6 @@ export default async function CostsOverviewPage({
             text={t.help.costsArchitecture}
           />
         }
-        action={<NewCategorySheet projectId={id} t={t} />}
       />
 
       <HeadcountModeBanner
@@ -265,10 +266,13 @@ export default async function CostsOverviewPage({
         <section className="space-y-3.5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0">
-              <h2 className="text-base font-semibold tracking-tight inline-flex items-center gap-2">
+              <Link
+                href={`/p/${id}/costs/${venueCatId}`}
+                className="text-base font-semibold tracking-tight inline-flex items-center gap-2 hover:text-[var(--accent)] transition-colors"
+              >
                 <Building2 className="h-4 w-4 text-[var(--accent)] shrink-0" />
                 <span>{t.costs.tabLocations}</span>
-              </h2>
+              </Link>
               <p className="text-xs text-[var(--muted)] mt-0.5 leading-relaxed">
                 {t.costs.locationsSubtitle}
               </p>
@@ -306,10 +310,11 @@ export default async function CostsOverviewPage({
 
       {/* 2. All Cost Categories (including items contributed by Venues + venue-independent expenses) */}
       <section className="space-y-3 min-w-0">
-        <div className="flex items-center justify-between px-0.5">
+        <div className="flex items-center justify-between gap-2 px-0.5">
           <h2 className="text-base font-semibold tracking-tight">
             {t.costs.tabCategories}
           </h2>
+          <NewCategorySheet projectId={id} t={t} />
         </div>
         <CostsCategoriesClient
           projectId={id}

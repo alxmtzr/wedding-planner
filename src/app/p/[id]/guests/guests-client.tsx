@@ -1639,54 +1639,60 @@ export function GuestsClient({
         </DndContext>
       )}
 
-      {/* Households bulk-RSVP helper */}
+      {/* Households bulk-RSVP helper — progressively disclosed so large weddings stay calm */}
       {households.length > 0 ? (
-        <Card className="p-4 sm:p-5 space-y-3">
-          <h2 className="text-sm font-semibold tracking-tight">
-            {t.guests.householdsSection}
-          </h2>
-          <div className="divide-y divide-[var(--separator)]">
-            {households.map((hh) => (
-              <div
-                key={hh.id}
-                className="py-2.5 flex flex-wrap items-center justify-between gap-2"
-              >
-                <div>
-                  <span className="text-sm font-medium">{hh.name}</span>
-                  <span className="text-xs text-[var(--muted)] ml-2">
-                    ({hh.memberCount})
-                  </span>
-                  {hh.address ? (
-                    <p className="text-xs text-[var(--muted)]">{hh.address}</p>
-                  ) : null}
+        <Card className="px-4 py-3.5 sm:px-5 sm:py-4">
+          <details className="group">
+            <summary className="list-none cursor-pointer flex items-center justify-between gap-2 text-sm font-semibold tracking-tight select-none">
+              <span className="inline-flex items-center gap-2">
+                <span>{t.guests.householdsSection}</span>
+                <Badge>{households.length}</Badge>
+              </span>
+              <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180 shrink-0" />
+            </summary>
+            <div className="divide-y divide-[var(--separator)] pt-2 mt-2.5 hairline-t">
+              {households.map((hh) => (
+                <div
+                  key={hh.id}
+                  className="py-2.5 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div>
+                    <span className="text-sm font-medium">{hh.name}</span>
+                    <span className="text-xs text-[var(--muted)] ml-2">
+                      ({hh.memberCount})
+                    </span>
+                    {hh.address ? (
+                      <p className="text-xs text-[var(--muted)]">{hh.address}</p>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={pending}
+                      onClick={() =>
+                        startTransition(() => householdRsvpAction(projectId, hh.id, "yes"))
+                      }
+                    >
+                      {t.guests.confirmAllHousehold}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={pending}
+                      onClick={() =>
+                        startTransition(() => householdRsvpAction(projectId, hh.id, "no"))
+                      }
+                    >
+                      {t.guests.declineAllHousehold}
+                    </Button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    disabled={pending}
-                    onClick={() =>
-                      startTransition(() => householdRsvpAction(projectId, hh.id, "yes"))
-                    }
-                  >
-                    {t.guests.confirmAllHousehold}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={pending}
-                    onClick={() =>
-                      startTransition(() => householdRsvpAction(projectId, hh.id, "no"))
-                    }
-                  >
-                    {t.guests.declineAllHousehold}
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          </details>
         </Card>
       ) : null}
     </div>

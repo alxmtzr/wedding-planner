@@ -50,6 +50,7 @@ import {
   deleteCostItem,
   deleteOffer,
   deletePayment,
+  duplicateOffer,
   reorderCostItems,
   selectOfferInCategory,
   togglePaymentPaid,
@@ -405,6 +406,12 @@ export async function deleteOfferAction(projectId: string, categoryId: string, o
   redirect(`/p/${projectId}/costs/${categoryId}`);
 }
 
+export async function duplicateOfferAction(projectId: string, offerId: string) {
+  const actor = await requireUser();
+  const newOfferId = duplicateOffer(getDb(), actor, offerId);
+  redirect(`/p/${projectId}/offers/${newOfferId}`);
+}
+
 function parseItemForm(fd: FormData, projectAgeGroups: readonly Pick<AgeGroup, "id" | "name">[]) {
   const type = (str(fd, "type") || "flat") as CostItemType;
   let amountCents = parseMoney(str(fd, "amount")) ?? 0;
@@ -666,6 +673,19 @@ export async function createTaskAction(projectId: string, fd: FormData) {
   const offsetRaw = str(fd, "relativeOffsetDays");
   createTask(getDb(), actor, {
     projectId,
+    title: str(fd, "title"),
+    notes: str(fd, "notes"),
+    dueDate: str(fd, "dueDate") || null,
+    relativeOffsetDays: offsetRaw !== "" ? Number(offsetRaw) : null,
+    assigneeId: str(fd, "assigneeId") || null,
+  });
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function updateTaskAction(projectId: string, taskId: string, fd: FormData) {
+  const actor = await requireUser();
+  const offsetRaw = str(fd, "relativeOffsetDays");
+  updateTask(getDb(), actor, taskId, {
     title: str(fd, "title"),
     notes: str(fd, "notes"),
     dueDate: str(fd, "dueDate") || null,

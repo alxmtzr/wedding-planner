@@ -159,7 +159,6 @@ export function ProjectShell({
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
           </Link>
           <div className="flex items-center gap-1.5 shrink-0">
-            <LocaleToggle locale={locale} />
             <Link
               href="/settings"
               aria-label={t.nav.accountSettings}
