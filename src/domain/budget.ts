@@ -191,8 +191,8 @@ export function computeBudget(
     bookedCents,
     paidCents,
     openCents,
-    remainingCents: totalBudgetCents === null ? null : totalBudgetCents - netPlannedCents,
-    state: budgetState(netPlannedCents, totalBudgetCents),
+    remainingCents: totalBudgetCents === null ? null : totalBudgetCents - plannedCents,
+    state: budgetState(plannedCents, totalBudgetCents),
     categories: rows,
     overlaps,
   };

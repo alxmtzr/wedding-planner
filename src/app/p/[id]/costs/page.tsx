@@ -171,12 +171,9 @@ export default async function CostsOverviewPage({
   });
 
   const hasContributions = snap.budget.contributionsCents > 0;
-  const effectivePlanned = hasContributions
-    ? snap.budget.netPlannedCents
-    : snap.budget.plannedCents;
   const overallPct =
     snap.budget.totalBudgetCents && snap.budget.totalBudgetCents > 0
-      ? Math.max(0, Math.min(100, Math.round((effectivePlanned / snap.budget.totalBudgetCents) * 100)))
+      ? Math.min(100, Math.round((snap.budget.plannedCents / snap.budget.totalBudgetCents) * 100))
       : null;
 
   return (
@@ -205,23 +202,16 @@ export default async function CostsOverviewPage({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-1 text-xs font-medium text-[var(--muted)]">
-              <span className="truncate">
-                {hasContributions ? t.dashboard.netPlanned : t.dashboard.planned}
-              </span>
+              <span className="truncate">{t.dashboard.planned}</span>
               <InfoPopover
                 title={t.help.budgetOverviewTitle}
                 text={t.help.budgetOverview}
               />
             </div>
             <p className="text-xl sm:text-2xl font-semibold tracking-tight tabular mt-1 truncate">
-              {formatMoney(effectivePlanned, locale, false)}
+              {formatMoney(snap.budget.plannedCents, locale, false)}
             </p>
-            {hasContributions ? (
-              <p className="text-[11px] text-[var(--ok)] font-medium tabular truncate">
-                {formatMoney(snap.budget.plannedCents, locale, false)} −{" "}
-                {formatMoney(snap.budget.contributionsCents, locale, false)}
-              </p>
-            ) : snap.budget.totalBudgetCents !== null ? (
+            {snap.budget.totalBudgetCents !== null ? (
               <p className="text-[11px] text-[var(--muted)] tabular truncate">
                 {t.dashboard.budgetLimit}: {formatMoney(snap.budget.totalBudgetCents, locale, false)}
               </p>
@@ -265,6 +255,20 @@ export default async function CostsOverviewPage({
               }`}
               style={{ width: `${overallPct}%` }}
             />
+          </div>
+        ) : null}
+
+        {hasContributions ? (
+          <div className="pt-3 hairline-t flex flex-wrap items-center justify-between gap-2 text-xs tabular">
+            <span className="text-[var(--ok)] font-medium">
+              {t.costs.contributionsTab}: −{formatMoney(snap.budget.contributionsCents, locale, false)}
+            </span>
+            <span className="font-semibold text-[var(--foreground)]">
+              {t.dashboard.netPlanned}:{" "}
+              <span className={snap.budget.netPlannedCents <= 0 ? "text-[var(--ok)]" : ""}>
+                {formatMoney(snap.budget.netPlannedCents, locale, false)}
+              </span>
+            </span>
           </div>
         ) : null}
       </Card>

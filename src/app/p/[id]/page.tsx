@@ -37,12 +37,9 @@ export default async function ProjectDashboardPage({
   const couple = [project.partner1, project.partner2].filter(Boolean).join(" & ");
 
   const hasContributions = budget.contributionsCents > 0;
-  const effectivePlanned = hasContributions
-    ? budget.netPlannedCents
-    : budget.plannedCents;
   const budgetRatio =
     budget.totalBudgetCents && budget.totalBudgetCents > 0
-      ? Math.max(0, Math.min(1, effectivePlanned / budget.totalBudgetCents))
+      ? Math.min(1, budget.plannedCents / budget.totalBudgetCents)
       : 0;
   const ringCircumference = 2 * Math.PI * 36;
   const ringOffset = ringCircumference * (1 - budgetRatio);
@@ -123,13 +120,14 @@ export default async function ProjectDashboardPage({
             </div>
             <Link href={`/p/${id}/costs`} className="block space-y-2 min-w-0">
               <p className="text-[26px] leading-tight font-semibold tracking-[-0.024em] tabular truncate">
-                {formatMoney(effectivePlanned, locale, false)}
+                {formatMoney(budget.plannedCents, locale, false)}
               </p>
               <div className="text-xs text-[var(--muted)] space-y-0.5 tabular">
                 {hasContributions ? (
                   <p className="truncate text-[var(--ok)] font-medium">
-                    {tr(t.dashboard.contributionsIncludedHint, {
-                      amount: formatMoney(budget.contributionsCents, locale, false),
+                    {tr(t.dashboard.contributionsSummaryLine, {
+                      contributions: formatMoney(budget.contributionsCents, locale, false),
+                      net: formatMoney(budget.netPlannedCents, locale, false),
                     })}
                   </p>
                 ) : null}
@@ -185,7 +183,7 @@ export default async function ProjectDashboardPage({
                 />
               </svg>
               <span className="absolute text-xs font-semibold tabular">
-                {Math.round((effectivePlanned / budget.totalBudgetCents) * 100)}%
+                {Math.round((budget.plannedCents / budget.totalBudgetCents) * 100)}%
               </span>
             </Link>
           ) : null}

@@ -86,7 +86,7 @@ export const en: Dictionary = {
     grossPlanned: "Gross costs",
     contributions: "Contributions",
     netPlanned: "Net cost",
-    contributionsIncludedHint: "after −{amount} contributions",
+    contributionsSummaryLine: "Gifts/Support: −{contributions} · Net: {net}",
     booked: "Booked",
     paid: "Paid",
     open: "Open",

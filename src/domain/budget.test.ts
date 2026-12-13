@@ -83,7 +83,7 @@ describe("computeBudget", () => {
     expect(s.openCents).toBe(0);
   });
 
-  it("subtracts flat financial contributions (gifts & support) from gross planned costs", () => {
+  it("subtracts flat financial contributions (gifts & support) from gross planned costs without altering gross budget limit", () => {
     const offers = [
       offer({ id: "castle", status: "booked", byCategory: { location: 1_200_000 } }),
     ];
@@ -91,12 +91,13 @@ describe("computeBudget", () => {
       { amountCents: 300_000, receivedAt: "2026-12-01" },
       { amountCents: 150_000, receivedAt: null },
     ];
-    const s = computeBudget(1_000_000, categories, offers, [], contributions);
+    const s = computeBudget(1_300_000, categories, offers, [], contributions);
     expect(s.plannedCents).toBe(1_200_000);
     expect(s.contributionsCents).toBe(450_000);
     expect(s.contributionsReceivedCents).toBe(300_000);
     expect(s.netPlannedCents).toBe(750_000);
-    expect(s.remainingCents).toBe(250_000);
-    expect(s.state).toBe("ok");
+    // Wedding budget limit (13.000 €) still compares against gross wedding costs (12.000 €)
+    expect(s.remainingCents).toBe(100_000);
+    expect(s.state).toBe("warning");
   });
 });

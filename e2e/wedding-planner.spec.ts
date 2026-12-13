@@ -344,12 +344,12 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await expect(page.locator(".sheet-content")).toBeHidden();
   await expect(page.getByText("Zuschuss Eltern Braut")).toBeVisible();
   await expect(page.getByTestId("costs-tab-contributions")).toContainText("−1.500");
-  await expect(page.getByText("Eigenanteil")).toBeVisible();
-  await expect(page.getByText(/3\.782.*− 1\.500/)).toBeVisible();
+  await expect(page.getByText("Eigenanteil:")).toBeVisible();
+  await expect(page.getByText("2.282 €")).toBeVisible();
 
-  // Verify Dashboard reflects subtracted net cost and contributions hint
+  // Verify Dashboard reflects gross budget + subtracted net Eigenanteil
   await page.goto(projectUrl);
-  await expect(page.getByText("inkl. −1.500 € Zuschüsse")).toBeVisible();
+  await expect(page.getByText("Zuschüsse: −1.500 € · Eigenanteil: 2.282 €")).toBeVisible();
 
   // 6c. Per-guest gift estimate (50 € p. P., adults only) tracks live guest count & mode switcher
   await page.goto(`${projectUrl}/costs?tab=contributions`);

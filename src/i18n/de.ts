@@ -84,7 +84,7 @@ export const de = {
     grossPlanned: "Bruttokosten",
     contributions: "Zuschüsse",
     netPlanned: "Eigenanteil",
-    contributionsIncludedHint: "inkl. −{amount} Zuschüsse",
+    contributionsSummaryLine: "Zuschüsse: −{contributions} · Eigenanteil: {net}",
     booked: "Gebucht",
     paid: "Bezahlt",
     open: "Offen",
