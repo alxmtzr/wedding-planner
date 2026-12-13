@@ -451,6 +451,28 @@ describe("server services & database integration", () => {
       deleteContribution(db, sam, contribId);
       expect(listContributions(db, pid)).toHaveLength(0);
 
+      // Per-guest gift estimate ("50 € per adult"): excludes children and tracks live headcount!
+      const childGroup = groups[1];
+      const kidId = createGuest(db, sam, {
+        projectId: pid,
+        firstName: "Mia",
+        lastName: "Weber",
+        ageGroupId: childGroup.id,
+        rsvp: "yes",
+      });
+      const perGuestGiftId = createContribution(db, sam, {
+        projectId: pid,
+        label: "Geldgeschenke p. P.",
+        kind: "per_guest",
+        amountCents: 5_000,
+        adultsOnly: true,
+      });
+      // Only 2 adults (Anna + Tom) are expected/confirmed; Mia (Kind) is excluded.
+      const snapPerGuest = getProjectSnapshot(db, pid, "2026-12-05")!;
+      expect(snapPerGuest.budget.contributionsCents).toBe(10_000);
+      deleteContribution(db, sam, perGuestGiftId);
+      deleteGuest(db, sam, kidId);
+
       deletePayment(db, sam, balanceId);
       deleteOffer(db, sam, barnId);
       deleteGuest(db, sam, annaId);

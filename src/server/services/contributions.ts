@@ -14,10 +14,14 @@ export function listContributions(db: Db, projectId: string) {
     .all();
 }
 
+export type ContributionKind = "flat" | "per_guest";
+
 export interface CreateContributionInput {
   projectId: string;
   label: string;
+  kind?: ContributionKind;
   amountCents: number;
+  adultsOnly?: boolean;
   receivedAt?: string | null;
   notes?: string;
 }
@@ -29,6 +33,8 @@ export function createContribution(
 ): string {
   const label = input.label.trim();
   if (!label) throw new Error("Contribution label is required");
+  const kind: ContributionKind = input.kind === "per_guest" ? "per_guest" : "flat";
+  const adultsOnly = input.adultsOnly ?? true;
   const amountCents = Math.max(0, Math.round(input.amountCents));
   const id = crypto.randomUUID();
 
@@ -38,7 +44,9 @@ export function createContribution(
         id,
         projectId: input.projectId,
         label,
+        kind,
         amountCents,
+        adultsOnly,
         receivedAt: input.receivedAt || null,
         notes: input.notes?.trim() ?? "",
         createdBy: actor.id,
@@ -64,7 +72,9 @@ export function updateContribution(
   contributionId: string,
   patch: {
     label?: string;
+    kind?: ContributionKind;
     amountCents?: number;
+    adultsOnly?: boolean;
     receivedAt?: string | null;
     notes?: string;
   },
@@ -85,8 +95,14 @@ export function updateContribution(
     if (!trimmed) throw new Error("Contribution label is required");
     values.label = trimmed;
   }
+  if (patch.kind !== undefined) {
+    values.kind = patch.kind === "per_guest" ? "per_guest" : "flat";
+  }
   if (patch.amountCents !== undefined) {
     values.amountCents = Math.max(0, Math.round(patch.amountCents));
+  }
+  if (patch.adultsOnly !== undefined) {
+    values.adultsOnly = patch.adultsOnly;
   }
   if (patch.receivedAt !== undefined) {
     values.receivedAt = patch.receivedAt || null;

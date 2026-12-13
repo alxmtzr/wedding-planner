@@ -351,6 +351,24 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await page.goto(projectUrl);
   await expect(page.getByText("inkl. −1.500 € Zuschüsse")).toBeVisible();
 
+  // 6c. Per-guest gift estimate (50 € p. P., adults only) tracks live guest count & mode switcher
+  await page.goto(`${projectUrl}/costs?tab=contributions`);
+  await page.getByTestId("add-contribution-btn").click();
+  await page.getByTestId("preset-per-guest-gift").click();
+  await expect(page.getByTestId("contrib-live-preview")).toContainText("2 Erwachsene × 50,00");
+  await expect(page.getByTestId("contrib-live-preview")).toContainText("−100,00 €");
+  await page.click('.sheet-content button[type="submit"]:has-text("Speichern")');
+  await expect(page.locator(".sheet-content")).toBeHidden();
+  await expect(page.getByText("2 Erwachsene × 50,00 €")).toBeVisible();
+  await expect(page.getByTestId("costs-tab-contributions")).toContainText("−1.600");
+
+  // Switch live headcount mode to "Nur Zugesagt (1)" -> per-guest gift estimate drops from 100 € to 50 €!
+  await page.getByTestId("hc-mode-confirmed").click();
+  await expect(page.getByText("1 Erwachsene × 50,00 €")).toBeVisible();
+  await expect(page.getByTestId("costs-tab-contributions")).toContainText("−1.550");
+  await page.getByTestId("hc-mode-expected").click();
+  await expect(page.getByText("2 Erwachsene × 50,00 €")).toBeVisible();
+
   // 7. Tasks: reorder via drag handle & tick off a task
   await page.click('a:has-text("Aufgaben")');
   await expect(page).toHaveURL(/\/tasks$/);

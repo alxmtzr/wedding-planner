@@ -2,7 +2,11 @@ import "server-only";
 import { computeBudget, type BudgetSummary } from "@/domain/budget";
 import { daysBetween, todayIso } from "@/domain/dates";
 import { summarizeGuests, type GuestSummary } from "@/domain/guests";
-import { resolveHeadcount, totalHeadcount } from "@/domain/headcount";
+import {
+  resolveContributionCents,
+  resolveHeadcount,
+  totalHeadcount,
+} from "@/domain/headcount";
 import { computeOffer, type OfferTotals } from "@/domain/offer";
 import {
   buildExportFilenameBase,
@@ -141,10 +145,13 @@ export function getProjectSnapshot(
       amountCents: p.amountCents,
       paidAt: p.paidAt,
     })),
-    allContributions.map((c) => ({
-      amountCents: c.amountCents,
-      receivedAt: c.receivedAt,
-    })),
+    allContributions.map((c) => {
+      const resolved = resolveContributionCents(c, ageGroups, projectHeadcount);
+      return {
+        amountCents: resolved.totalCents,
+        receivedAt: c.receivedAt,
+      };
+    }),
   );
 
   const vendorByOfferId = new Map(rawOffers.map((o) => [o.id, o.vendorName]));

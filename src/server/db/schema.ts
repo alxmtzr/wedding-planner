@@ -173,7 +173,9 @@ export const contributions = sqliteTable(
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
     label: text("label").notNull(),
+    kind: text("kind", { enum: ["flat", "per_guest"] }).notNull().default("flat"),
     amountCents: integer("amount_cents").notNull().default(0),
+    adultsOnly: integer("adults_only", { mode: "boolean" }).notNull().default(true),
     receivedAt: text("received_at"),
     notes: text("notes").notNull().default(""),
     ...timestamps,

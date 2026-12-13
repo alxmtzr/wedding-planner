@@ -5,6 +5,7 @@ import { HeadcountModeBanner } from "@/components/headcount-mode-banner";
 import { InfoPopover } from "@/components/info-popover";
 import { Card, SectionHeader } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
+import { adultHeadcount, resolveContributionCents } from "@/domain/headcount";
 import { formatMoney } from "@/domain/money";
 import { collectCategoryVenueItems } from "@/domain/venue-package";
 import { tr } from "@/i18n";
@@ -351,13 +352,26 @@ export default async function CostsOverviewPage({
         contributionsView={
           <ContributionsClient
             projectId={id}
-            contributions={snap.contributions.map((c) => ({
-              id: c.id,
-              label: c.label,
-              amountCents: c.amountCents,
-              receivedAt: c.receivedAt,
-              notes: c.notes,
-            }))}
+            contributions={snap.contributions.map((c) => {
+              const resolved = resolveContributionCents(
+                c,
+                snap.ageGroups,
+                snap.projectHeadcount,
+              );
+              return {
+                id: c.id,
+                label: c.label,
+                kind: c.kind,
+                amountCents: c.amountCents,
+                adultsOnly: c.adultsOnly,
+                resolvedTotalCents: resolved.totalCents,
+                guestCount: resolved.guestCount,
+                receivedAt: c.receivedAt,
+                notes: c.notes,
+              };
+            })}
+            adultCount={adultHeadcount(snap.ageGroups, snap.projectHeadcount)}
+            totalGuestCount={snap.projectHeadcountTotal}
             totalCents={snap.budget.contributionsCents}
             receivedCents={snap.budget.contributionsReceivedCents}
             locale={locale}

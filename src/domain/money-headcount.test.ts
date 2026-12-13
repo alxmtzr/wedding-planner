@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { formatMoney, parseMoney, roundCents, sumCents } from "./money";
-import { resolveHeadcount, totalHeadcount } from "./headcount";
+import {
+  adultHeadcount,
+  resolveContributionCents,
+  resolveHeadcount,
+  totalHeadcount,
+} from "./headcount";
 import type { AgeGroup } from "./types";
 
 describe("money", () => {
@@ -100,5 +105,27 @@ describe("resolveHeadcount", () => {
   it("sums the total", () => {
     expect(totalHeadcount({ a: 2, b: 3 })).toBe(5);
     expect(totalHeadcount({})).toBe(0);
+  });
+
+  it("counts adult guests and resolves per-guest vs flat contributions", () => {
+    const hc = { baby: 2, child: 5, adult: 40 };
+    expect(adultHeadcount(groups, hc)).toBe(40);
+    expect(
+      resolveContributionCents(
+        { kind: "per_guest", amountCents: 5000, adultsOnly: true },
+        groups,
+        hc,
+      ),
+    ).toEqual({ totalCents: 200_000, guestCount: 40 });
+    expect(
+      resolveContributionCents(
+        { kind: "per_guest", amountCents: 5000, adultsOnly: false },
+        groups,
+        hc,
+      ),
+    ).toEqual({ totalCents: 235_000, guestCount: 47 });
+    expect(
+      resolveContributionCents({ kind: "flat", amountCents: 300_000 }, groups, hc),
+    ).toEqual({ totalCents: 300_000, guestCount: null });
   });
 });

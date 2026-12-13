@@ -541,10 +541,14 @@ export async function deletePaymentAction(projectId: string, paymentId: string) 
 export async function createContributionAction(projectId: string, fd: FormData) {
   const actor = await requireUser();
   const amountCents = parseMoney(str(fd, "amount")) ?? 0;
+  const kind = str(fd, "kind") === "per_guest" ? "per_guest" : "flat";
+  const adultsOnly = fd.get("adultsOnly") === "on";
   createContribution(getDb(), actor, {
     projectId,
     label: str(fd, "label"),
+    kind,
     amountCents,
+    adultsOnly,
     receivedAt: fd.get("receivedNow") === "on" ? todayIso() : null,
     notes: str(fd, "notes"),
   });
@@ -558,9 +562,13 @@ export async function updateContributionAction(
 ) {
   const actor = await requireUser();
   const amountCents = parseMoney(str(fd, "amount")) ?? 0;
+  const kind = str(fd, "kind") === "per_guest" ? "per_guest" : "flat";
+  const adultsOnly = fd.get("adultsOnly") === "on";
   updateContribution(getDb(), actor, contributionId, {
     label: str(fd, "label"),
+    kind,
     amountCents,
+    adultsOnly,
     receivedAt: fd.get("receivedNow") === "on" ? todayIso() : null,
     notes: str(fd, "notes"),
   });
