@@ -24,6 +24,11 @@ export interface BudgetPayment {
   paidAt: IsoDate | null;
 }
 
+export interface BudgetContribution {
+  amountCents: Cents;
+  receivedAt: IsoDate | null;
+}
+
 export type BudgetState = "ok" | "warning" | "over" | "none";
 
 export interface CategoryBudget {
@@ -43,7 +48,14 @@ export interface Overlap {
 
 export interface BudgetSummary {
   totalBudgetCents: Cents | null;
+  /** Gross planned costs across active/booked offers. */
   plannedCents: Cents;
+  /** Total flat financial contributions (gifts, family support) subtracted from gross costs. */
+  contributionsCents: Cents;
+  /** Portion of contributions already received. */
+  contributionsReceivedCents: Cents;
+  /** Net planned costs after subtracting contributions (`plannedCents - contributionsCents`). */
+  netPlannedCents: Cents;
   bookedCents: Cents;
   paidCents: Cents;
   /**
@@ -51,7 +63,7 @@ export interface BudgetSummary {
    * an overpayment on Vendor A never hides an unpaid invoice on Vendor B).
    */
   openCents: Cents;
-  /** Total budget minus planned, or null without a total budget. */
+  /** Total budget minus net planned costs, or null without a total budget. */
   remainingCents: Cents | null;
   state: BudgetState;
   categories: CategoryBudget[];
@@ -82,6 +94,7 @@ export function computeBudget(
   categories: readonly BudgetCategory[],
   offers: readonly BudgetOffer[],
   payments: readonly BudgetPayment[],
+  contributions: readonly BudgetContribution[] = [],
 ): BudgetSummary {
   const planned: Record<Id, Cents> = {};
   const booked: Record<Id, Cents> = {};
@@ -158,6 +171,13 @@ export function computeBudget(
   const plannedCents = sumCents(Object.values(planned));
   const bookedCents = sumCents(Object.values(booked));
   const paidCents = sumCents(Object.values(paid));
+  const contributionsCents = sumCents(
+    contributions.map((c) => Math.max(0, c.amountCents)),
+  );
+  const contributionsReceivedCents = sumCents(
+    contributions.filter((c) => Boolean(c.receivedAt)).map((c) => Math.max(0, c.amountCents)),
+  );
+  const netPlannedCents = plannedCents - contributionsCents;
   const overlaps = Object.entries(contributors)
     .filter(([, ids]) => ids.length > 1)
     .map(([categoryId, offerIds]) => ({ categoryId, offerIds }));
@@ -165,11 +185,14 @@ export function computeBudget(
   return {
     totalBudgetCents,
     plannedCents,
+    contributionsCents,
+    contributionsReceivedCents,
+    netPlannedCents,
     bookedCents,
     paidCents,
     openCents,
-    remainingCents: totalBudgetCents === null ? null : totalBudgetCents - plannedCents,
-    state: budgetState(plannedCents, totalBudgetCents),
+    remainingCents: totalBudgetCents === null ? null : totalBudgetCents - netPlannedCents,
+    state: budgetState(netPlannedCents, totalBudgetCents),
     categories: rows,
     overlaps,
   };

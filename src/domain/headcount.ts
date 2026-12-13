@@ -47,6 +47,38 @@ export function totalHeadcount(headcount: Headcount): number {
   return Object.values(headcount).reduce((acc, n) => acc + n, 0);
 }
 
+/** Number of adult guests (excluding babies and children) in the given headcount. */
+export function adultHeadcount(
+  ageGroups: readonly Pick<AgeGroup, "id" | "name">[],
+  headcount: Headcount,
+): number {
+  return ageGroups.reduce((acc, ag, idx) => {
+    if (classifyAgeGroup(ag, idx, ageGroups.length) !== "adult") return acc;
+    return acc + (headcount[ag.id] ?? 0);
+  }, 0);
+}
+
+/** Resolves a flat or per-guest contribution/gift estimate against live guest headcount. */
+export function resolveContributionCents(
+  contribution: {
+    kind?: "flat" | "per_guest";
+    amountCents: Cents;
+    adultsOnly?: boolean;
+  },
+  ageGroups: readonly Pick<AgeGroup, "id" | "name">[],
+  headcount: Headcount,
+): { totalCents: Cents; guestCount: number | null } {
+  const unitCents = Math.max(0, Math.round(contribution.amountCents));
+  if (contribution.kind === "per_guest") {
+    const guestCount =
+      contribution.adultsOnly !== false
+        ? adultHeadcount(ageGroups, headcount)
+        : totalHeadcount(headcount);
+    return { totalCents: unitCents * guestCount, guestCount };
+  }
+  return { totalCents: unitCents, guestCount: null };
+}
+
 /** Classifies an age group by name into baby, child, or adult for per-person presets. */
 export function classifyAgeGroup(
   ag: Pick<AgeGroup, "name">,

@@ -31,6 +31,11 @@ import { runDatabaseBackup } from "@/server/backup";
 import { getConnection, getDb } from "@/server/db/client";
 import { clearSessionCookie, getCurrentUser, requireUser, setSessionCookie } from "@/server/session";
 import {
+  createContribution,
+  deleteContribution,
+  updateContribution,
+} from "@/server/services/contributions";
+import {
   assignGuestsGroup,
   createGuest,
   createGuestGroup,
@@ -528,6 +533,66 @@ export async function togglePaymentPaidAction(
 export async function deletePaymentAction(projectId: string, paymentId: string) {
   const actor = await requireUser();
   deletePayment(getDb(), actor, paymentId);
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+/* ---------- Contributions & Gifts ---------- */
+
+export async function createContributionAction(projectId: string, fd: FormData) {
+  const actor = await requireUser();
+  const amountCents = parseMoney(str(fd, "amount")) ?? 0;
+  const kind = str(fd, "kind") === "per_guest" ? "per_guest" : "flat";
+  const adultsOnly = fd.get("adultsOnly") === "on";
+  createContribution(getDb(), actor, {
+    projectId,
+    label: str(fd, "label"),
+    kind,
+    amountCents,
+    adultsOnly,
+    receivedAt: fd.get("receivedNow") === "on" ? todayIso() : null,
+    notes: str(fd, "notes"),
+  });
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function updateContributionAction(
+  projectId: string,
+  contributionId: string,
+  fd: FormData,
+) {
+  const actor = await requireUser();
+  const amountCents = parseMoney(str(fd, "amount")) ?? 0;
+  const kind = str(fd, "kind") === "per_guest" ? "per_guest" : "flat";
+  const adultsOnly = fd.get("adultsOnly") === "on";
+  updateContribution(getDb(), actor, contributionId, {
+    label: str(fd, "label"),
+    kind,
+    amountCents,
+    adultsOnly,
+    receivedAt: fd.get("receivedNow") === "on" ? todayIso() : null,
+    notes: str(fd, "notes"),
+  });
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function toggleContributionReceivedAction(
+  projectId: string,
+  contributionId: string,
+  markReceived: boolean,
+) {
+  const actor = await requireUser();
+  updateContribution(getDb(), actor, contributionId, {
+    receivedAt: markReceived ? todayIso() : null,
+  });
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function deleteContributionAction(
+  projectId: string,
+  contributionId: string,
+) {
+  const actor = await requireUser();
+  deleteContribution(getDb(), actor, contributionId);
   revalidatePath(`/p/${projectId}`, "layout");
 }
 

@@ -82,4 +82,21 @@ describe("computeBudget", () => {
     const s = computeBudget(null, categories, offers, [{ offerId: "a", amountCents: 500, paidAt: "2026-01-01" }]);
     expect(s.openCents).toBe(0);
   });
+
+  it("subtracts flat financial contributions (gifts & support) from gross planned costs", () => {
+    const offers = [
+      offer({ id: "castle", status: "booked", byCategory: { location: 1_200_000 } }),
+    ];
+    const contributions = [
+      { amountCents: 300_000, receivedAt: "2026-12-01" },
+      { amountCents: 150_000, receivedAt: null },
+    ];
+    const s = computeBudget(1_000_000, categories, offers, [], contributions);
+    expect(s.plannedCents).toBe(1_200_000);
+    expect(s.contributionsCents).toBe(450_000);
+    expect(s.contributionsReceivedCents).toBe(300_000);
+    expect(s.netPlannedCents).toBe(750_000);
+    expect(s.remainingCents).toBe(250_000);
+    expect(s.state).toBe("ok");
+  });
 });
