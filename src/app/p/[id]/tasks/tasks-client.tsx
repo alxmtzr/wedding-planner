@@ -1,6 +1,6 @@
 "use client";
 
-import { ListChecks, Plus, Search, X } from "lucide-react";
+import { ChevronDown, ListChecks, Plus, Search, Trash2, X } from "lucide-react";
 import { useMemo, useOptimistic, useState, useTransition } from "react";
 import {
   applyTaskTemplateAction,
@@ -8,6 +8,7 @@ import {
   deleteTaskAction,
   reorderTasksAction,
   toggleTaskDoneAction,
+  updateTaskAction,
 } from "@/app/actions";
 import { ComboSelect } from "@/components/combo-select";
 import { InfoPopover } from "@/components/info-popover";
@@ -22,6 +23,8 @@ export interface TaskView {
   id: string;
   title: string;
   notes: string;
+  dueDate: string | null;
+  relativeOffsetDays: number | null;
   effectiveDue: string | null;
   assigneeId: string | null;
   assigneeName: string | null;
@@ -31,17 +34,22 @@ export interface TaskView {
 
 type StatusFilter = "all" | "open" | "overdue" | "soon" | "done";
 
-export function NewTaskSheet({
+function TaskFormSheet({
   projectId,
   users,
+  existing,
   t,
+  trigger,
 }: {
   projectId: string;
   users: { id: string; displayName: string }[];
+  existing?: TaskView;
   t: Dictionary;
+  trigger: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [sessionKey, setSessionKey] = useState(0);
+  const [deleting, startDelete] = useTransition();
 
   return (
     <Sheet
@@ -50,18 +58,17 @@ export function NewTaskSheet({
         if (nextOpen) setSessionKey((k) => k + 1);
         setOpen(nextOpen);
       }}
-      title={t.tasks.addTask}
-      trigger={
-        <Button size="sm">
-          <Plus className="h-4 w-4" />
-          <span>{t.tasks.addTask}</span>
-        </Button>
-      }
+      title={existing ? t.tasks.editTask : t.tasks.addTask}
+      trigger={trigger}
     >
       <form
-        key={sessionKey}
+        key={`${existing?.id ?? "new"}-${sessionKey}`}
         action={async (fd) => {
-          await createTaskAction(projectId, fd);
+          if (existing) {
+            await updateTaskAction(projectId, existing.id, fd);
+          } else {
+            await createTaskAction(projectId, fd);
+          }
           setOpen(false);
         }}
         className="space-y-4"
@@ -70,11 +77,17 @@ export function NewTaskSheet({
           name="title"
           label={t.tasks.taskTitle}
           placeholder={t.tasks.taskPlaceholder}
+          defaultValue={existing?.title ?? ""}
           required
           autoFocus
         />
         <div className="grid sm:grid-cols-2 gap-3">
-          <Input name="dueDate" type="date" label={t.tasks.explicitDueDate} />
+          <Input
+            name="dueDate"
+            type="date"
+            label={t.tasks.explicitDueDate}
+            defaultValue={existing?.dueDate ?? ""}
+          />
           <ComboSelect
             name="relativeOffsetDays"
             label={t.pickers.offsetLabel}
@@ -88,13 +101,23 @@ export function NewTaskSheet({
               value,
               label,
             }))}
+            defaultValue={
+              existing?.relativeOffsetDays !== null &&
+              existing?.relativeOffsetDays !== undefined
+                ? String(existing.relativeOffsetDays)
+                : ""
+            }
             emptyLabel={t.pickers.offsetNone}
             newLabel={t.pickers.offsetCustom}
             newPlaceholder={t.pickers.offsetCustomPlaceholder}
             newInputType="number"
           />
         </div>
-        <Select name="assigneeId" label={t.tasks.assignee} defaultValue="">
+        <Select
+          name="assigneeId"
+          label={t.tasks.assignee}
+          defaultValue={existing?.assigneeId ?? ""}
+        >
           <option value="">{t.tasks.unassigned}</option>
           {users.map((u) => (
             <option key={u.id} value={u.id}>
@@ -102,15 +125,68 @@ export function NewTaskSheet({
             </option>
           ))}
         </Select>
-        <Textarea name="notes" rows={2} label={t.common.notes} />
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
-            {t.common.cancel}
-          </Button>
-          <Button type="submit">{t.common.save}</Button>
+        <Textarea
+          name="notes"
+          rows={2}
+          label={t.common.notes}
+          defaultValue={existing?.notes ?? ""}
+        />
+        <div
+          className={`flex items-center pt-2 ${
+            existing ? "justify-between hairline-t" : "justify-end"
+          }`}
+        >
+          {existing ? (
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => {
+                if (confirm(t.common.confirmDelete)) {
+                  startDelete(async () => {
+                    await deleteTaskAction(projectId, existing.id);
+                    setOpen(false);
+                  });
+                }
+              }}
+              className="pressable text-xs font-medium text-[var(--danger)] inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>{t.common.delete}</span>
+            </button>
+          ) : null}
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+              {t.common.cancel}
+            </Button>
+            <Button type="submit">{t.common.save}</Button>
+          </div>
         </div>
       </form>
     </Sheet>
+  );
+}
+
+export function NewTaskSheet({
+  projectId,
+  users,
+  t,
+}: {
+  projectId: string;
+  users: { id: string; displayName: string }[];
+  t: Dictionary;
+}) {
+  return (
+    <TaskFormSheet
+      projectId={projectId}
+      users={users}
+      t={t}
+      trigger={
+        <Button size="sm">
+          <Plus className="h-4 w-4" />
+          <span>{t.tasks.addTask}</span>
+        </Button>
+      }
+    />
   );
 }
 
@@ -130,6 +206,7 @@ export function TasksClient({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [assigneeFilter, setAssigneeFilter] = useState<string>("");
+  const [doneExpanded, setDoneExpanded] = useState(false);
 
   const buckets: TaskBucket[] = ["overdue", "soon", "later", "no_date", "done"];
 
@@ -241,6 +318,9 @@ export function TasksClient({
     { key: "done", label: t.tasks.buckets.done, count: counts.done },
   ];
 
+  const isDoneBucketVisible =
+    doneExpanded || statusFilter === "done" || search.trim() !== "" || counts.open === 0;
+
   return (
     <div className="space-y-5 min-w-0">
       {/* Progress bar */}
@@ -350,82 +430,116 @@ export function TasksClient({
           {buckets.map((bucket) => {
             const items = filteredTasks.filter((tk) => tk.bucket === bucket);
             if (items.length === 0) return null;
+            const isCollapsibleDone =
+              bucket === "done" && statusFilter !== "done" && search.trim() === "" && counts.open > 0;
+
             return (
               <section key={bucket} className="space-y-2 min-w-0">
-                <h2
-                  className={`text-xs font-semibold uppercase tracking-wider px-1 ${
-                    bucket === "overdue" ? "text-[var(--danger)]" : "text-[var(--muted)]"
-                  }`}
-                >
-                  {t.tasks.buckets[bucket]} ({items.length})
-                </h2>
-                <Card className="overflow-hidden">
-                  <SortableList
-                    items={items}
-                    onReorder={(next) => handleReorderBucket(bucket, next)}
-                    handleLabel={t.help.dragReorderHint}
-                    renderItem={(tk, handle) => (
-                      <SwipeToDelete
-                        deleteLabel={t.common.delete}
-                        ariaLabel={`${t.common.delete} ${tk.title}`}
-                        disabled={pending}
-                        onDelete={() => handleDeleteTask(tk.id)}
-                      >
-                        <div className="p-3.5 sm:p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0 hover:bg-[var(--surface-subtle)]/45 transition-colors">
-                          <div className="flex items-start gap-2.5 min-w-0 flex-1 basis-52">
-                            {handle}
-                            <label className="flex items-start gap-3 min-w-0 flex-1 cursor-pointer pt-0.5">
+                {isCollapsibleDone ? (
+                  <button
+                    type="button"
+                    data-testid="toggle-done-tasks"
+                    onClick={() => setDoneExpanded((v) => !v)}
+                    className="pressable inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider px-1 py-0.5 text-[var(--muted)] hover:text-[var(--foreground)] cursor-pointer"
+                  >
+                    <span>
+                      {t.tasks.buckets[bucket]} ({items.length})
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                        isDoneBucketVisible ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                ) : (
+                  <h2
+                    className={`text-xs font-semibold uppercase tracking-wider px-1 ${
+                      bucket === "overdue" ? "text-[var(--danger)]" : "text-[var(--muted)]"
+                    }`}
+                  >
+                    {t.tasks.buckets[bucket]} ({items.length})
+                  </h2>
+                )}
+
+                {bucket !== "done" || isDoneBucketVisible ? (
+                  <Card className="overflow-hidden">
+                    <SortableList
+                      items={items}
+                      onReorder={(next) => handleReorderBucket(bucket, next)}
+                      handleLabel={t.help.dragReorderHint}
+                      renderItem={(tk, handle) => (
+                        <SwipeToDelete
+                          deleteLabel={t.common.delete}
+                          ariaLabel={`${t.common.delete} ${tk.title}`}
+                          disabled={pending}
+                          onDelete={() => handleDeleteTask(tk.id)}
+                        >
+                          <div className="p-3.5 sm:p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0 hover:bg-[var(--surface-subtle)]/45 transition-colors">
+                            <div className="flex items-start gap-2.5 min-w-0 flex-1 basis-52">
+                              {handle}
                               <input
                                 type="checkbox"
                                 checked={tk.done}
+                                aria-label={tk.title}
                                 disabled={pending}
                                 onChange={(e) =>
                                   startTransition(() =>
                                     toggleTaskDoneAction(projectId, tk.id, e.target.checked),
                                   )
                                 }
-                                className="mt-0.5 shrink-0 rounded-full"
+                                className="mt-1 shrink-0 rounded-full"
                               />
-                              <div className="min-w-0 flex-1">
-                                <p
-                                  className={`text-sm font-medium break-words transition-all duration-200 ${
-                                    tk.done ? "line-through text-[var(--muted)] opacity-75" : ""
-                                  }`}
-                                >
-                                  {tk.title}
-                                </p>
-                                {tk.notes ? (
-                                  <p className="text-xs text-[var(--muted)] break-words mt-0.5">
-                                    {tk.notes}
-                                  </p>
+                              <TaskFormSheet
+                                projectId={projectId}
+                                users={users}
+                                existing={tk}
+                                t={t}
+                                trigger={
+                                  <button
+                                    type="button"
+                                    className="text-left min-w-0 flex-1 cursor-pointer group pt-0.5"
+                                  >
+                                    <p
+                                      className={`text-sm font-medium break-words group-hover:text-[var(--accent)] transition-colors ${
+                                        tk.done ? "line-through text-[var(--muted)] opacity-75" : ""
+                                      }`}
+                                    >
+                                      {tk.title}
+                                    </p>
+                                    {tk.notes ? (
+                                      <p className="text-xs text-[var(--muted)] break-words mt-0.5">
+                                        {tk.notes}
+                                      </p>
+                                    ) : null}
+                                  </button>
+                                }
+                              />
+                            </div>
+
+                            {(tk.assigneeName || tk.effectiveDue) ? (
+                              <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                                {tk.assigneeName ? <Badge>{tk.assigneeName}</Badge> : null}
+                                {tk.effectiveDue ? (
+                                  <Badge
+                                    tone={
+                                      bucket === "overdue"
+                                        ? "danger"
+                                        : bucket === "soon"
+                                          ? "warn"
+                                          : "neutral"
+                                    }
+                                  >
+                                    {tk.effectiveDue}
+                                  </Badge>
                                 ) : null}
                               </div>
-                            </label>
+                            ) : null}
                           </div>
-
-                          {(tk.assigneeName || tk.effectiveDue) ? (
-                            <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-                              {tk.assigneeName ? <Badge>{tk.assigneeName}</Badge> : null}
-                              {tk.effectiveDue ? (
-                                <Badge
-                                  tone={
-                                    bucket === "overdue"
-                                      ? "danger"
-                                      : bucket === "soon"
-                                        ? "warn"
-                                        : "neutral"
-                                  }
-                                >
-                                  {tk.effectiveDue}
-                                </Badge>
-                              ) : null}
-                            </div>
-                          ) : null}
-                        </div>
-                      </SwipeToDelete>
-                    )}
-                  />
-                </Card>
+                        </SwipeToDelete>
+                      )}
+                    />
+                  </Card>
+                ) : null}
               </section>
             );
           })}

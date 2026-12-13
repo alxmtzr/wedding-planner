@@ -450,9 +450,12 @@ export function CategoryOffersClient({
                       <span className="text-[11px] text-[var(--muted)] mr-0.5">
                         {t.costs.coveredServices}
                       </span>
-                      {o.coveredCategoryNames.map((cn) => (
+                      {o.coveredCategoryNames.slice(0, 3).map((cn) => (
                         <Badge key={cn}>{cn}</Badge>
                       ))}
+                      {o.coveredCategoryNames.length > 3 ? (
+                        <Badge>+{o.coveredCategoryNames.length - 3}</Badge>
+                      ) : null}
                     </div>
                   ) : null}
 

@@ -15,6 +15,7 @@ export function HeadcountModeBanner({
   expectedCount,
   confirmedCount,
   hasOfferOverride = false,
+  inline = false,
   t,
 }: {
   projectId: string;
@@ -22,6 +23,7 @@ export function HeadcountModeBanner({
   expectedCount: number;
   confirmedCount: number;
   hasOfferOverride?: boolean;
+  inline?: boolean;
   t: Dictionary;
 }) {
   const [pending, startTransition] = useTransition();
@@ -33,11 +35,11 @@ export function HeadcountModeBanner({
     startTransition(() => switchHeadcountModeAction(projectId, next));
   };
 
-  return (
-    <Card className="px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+  const inner = (
+    <>
       <div className="flex items-center gap-2 text-xs font-medium text-[var(--muted)] min-w-0">
-        <Users className="h-4 w-4 text-[var(--accent)] shrink-0" />
-        <span className="truncate text-[var(--foreground)]">
+        <Users className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+        <span className="truncate text-[var(--foreground)]/85">
           {t.costs.headcountBarLabel}
         </span>
         <InfoPopover
@@ -87,6 +89,20 @@ export function HeadcountModeBanner({
           <span>{tr(t.costs.headcountModeConfirmed, { count: confirmedCount })}</span>
         </button>
       </div>
+    </>
+  );
+
+  if (inline) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3.5 hairline-t w-full">
+        {inner}
+      </div>
+    );
+  }
+
+  return (
+    <Card className="px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+      {inner}
     </Card>
   );
 }

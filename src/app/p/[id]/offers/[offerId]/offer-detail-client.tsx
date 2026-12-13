@@ -59,6 +59,43 @@ export interface LinkedExternalOfferView {
   totalCents: number;
 }
 
+export function OfferBudgetSelectControl({
+  projectId,
+  offerId,
+  status,
+  isSelected,
+  t,
+}: {
+  projectId: string;
+  offerId: string;
+  status: OfferStatus;
+  isSelected: boolean;
+  t: Dictionary;
+}) {
+  const [pending, startTransition] = useTransition();
+  const active = isSelected || status === "booked";
+  return (
+    <div className="inline-flex items-center gap-1.5">
+      <InfoPopover
+        title={t.help.selectForBudgetTitle}
+        text={t.help.selectForBudget}
+      />
+      <Button
+        type="button"
+        size="sm"
+        variant={active ? "primary" : "secondary"}
+        disabled={pending || status === "booked"}
+        onClick={() =>
+          startTransition(() => selectOfferAction(projectId, offerId, !isSelected))
+        }
+      >
+        {active ? <Check className="h-3.5 w-3.5" /> : null}
+        <span>{active ? t.costs.selectedForBudget : t.costs.selectForBudget}</span>
+      </Button>
+    </div>
+  );
+}
+
 export function describeCostItemFormula(
   item: CostItem,
   ageGroups: readonly AgeGroup[],
@@ -1218,7 +1255,9 @@ export function OfferItemsAndPaymentsClient({
             <div className="min-w-0 space-y-1 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-sm font-medium break-words">{item.label}</span>
-                <Badge>{catName.get(item.categoryId) ?? ""}</Badge>
+                {item.categoryId !== offer.categoryId ? (
+                  <Badge>{catName.get(item.categoryId) ?? ""}</Badge>
+                ) : null}
                 {item.isExternal ? (
                   <Badge tone="warn">
                     {item.vendorOrigin
@@ -1293,38 +1332,11 @@ export function OfferItemsAndPaymentsClient({
     );
   };
 
-  return (
-    <div className="space-y-6 min-w-0">
-      {/* Budget selection button with explanation */}
-      {offer.status !== "rejected" ? (
-        <div className="flex items-center justify-end gap-1.5">
-          <InfoPopover
-            title={t.help.selectForBudgetTitle}
-            text={t.help.selectForBudget}
-          />
-          <Button
-            type="button"
-            size="sm"
-            variant={offer.isSelected || offer.status === "booked" ? "primary" : "secondary"}
-            disabled={pending || offer.status === "booked"}
-            onClick={() =>
-              startTransition(() =>
-                selectOfferAction(projectId, offer.id, !offer.isSelected),
-              )
-            }
-          >
-            {offer.isSelected || offer.status === "booked" ? (
-              <Check className="h-4 w-4" />
-            ) : null}
-            <span>
-              {offer.isSelected || offer.status === "booked"
-                ? t.costs.selectedForBudget
-                : t.costs.selectForBudget}
-            </span>
-          </Button>
-        </div>
-      ) : null}
+  const hasExternalEntries =
+    inlineExternalItems.length > 0 || linkedExternalOffers.length > 0;
 
+  return (
+    <div className="space-y-5 min-w-0">
       {/* 1. Direct Cost Items card with Drag & Drop + Swipe-to-Delete */}
       <Card className="p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1370,18 +1382,147 @@ export function OfferItemsAndPaymentsClient({
         )}
       </Card>
 
-      {/* 2. External Add-ons Card for Venue Offers (e.g. external Catering, Decor, Sound) */}
+      {/* 2. External Add-ons for Venue Offers — full card when populated, calm compact bar when empty */}
       {isVenueOffer ? (
-        <Card className="p-4 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1 max-w-2xl min-w-0">
-              <h2 className="text-base font-semibold tracking-tight inline-flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[var(--accent)] shrink-0" />
+        hasExternalEntries ? (
+          <Card className="p-4 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1 max-w-2xl min-w-0">
+                <h2 className="text-base font-semibold tracking-tight inline-flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[var(--accent)] shrink-0" />
+                  <span>{t.costs.externalAddonsTitle}</span>
+                </h2>
+                <p className="text-xs text-[var(--muted)] leading-relaxed">
+                  {t.costs.externalAddonsHint}
+                </p>
+              </div>
+              <CostItemFormSheet
+                projectId={projectId}
+                offerId={offer.id}
+                defaultCategoryId={defaultExternalCategoryId}
+                defaultExternal
+                isVenueOffer
+                categories={categories}
+                ageGroups={ageGroups}
+                headcount={headcount}
+                allItems={orderedItems}
+                locale={locale}
+                t={t}
+                trigger={
+                  <Button variant="secondary" size="sm">
+                    <Plus className="h-4 w-4" />
+                    <span>{t.costs.addExternalItem}</span>
+                  </Button>
+                }
+              />
+            </div>
+
+            {missingComparisonCategories.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {missingComparisonCategories.map((mc) => (
+                  <CostItemFormSheet
+                    key={mc.id}
+                    projectId={projectId}
+                    offerId={offer.id}
+                    defaultCategoryId={mc.id}
+                    defaultExternal
+                    defaultLabel={mc.name}
+                    isVenueOffer
+                    categories={categories}
+                    ageGroups={ageGroups}
+                    headcount={headcount}
+                    allItems={orderedItems}
+                    locale={locale}
+                    t={t}
+                    trigger={
+                      <button
+                        type="button"
+                        className="pressable px-3 py-1.5 rounded-full bg-[var(--warn)]/12 border border-[var(--warn)]/30 text-[var(--foreground)] text-xs font-medium cursor-pointer hover:border-[var(--accent)]"
+                      >
+                        {tr(t.costs.quickAddMissingExternal, { category: mc.name })}
+                      </button>
+                    }
+                  />
+                ))}
+              </div>
+            ) : null}
+
+            {inlineExternalItems.length > 0 ? (
+              <SortableList
+                items={inlineExternalItems}
+                onReorder={handleReorderExternal}
+                handleLabel={t.help.dragReorderHint}
+                renderItem={renderItemRow}
+              />
+            ) : null}
+
+            {linkedExternalOffers.length > 0 ? (
+              <div className="space-y-2 pt-2 hairline-t">
+                <p className="text-xs font-semibold text-[var(--muted)]">
+                  {t.costs.linkedExternalOffersTitle}
+                </p>
+                <div className="divide-y divide-[var(--separator)]">
+                  {linkedExternalOffers.map((eo) => (
+                    <div
+                      key={eo.id}
+                      className="py-2.5 flex items-center justify-between gap-2 min-w-0"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          href={`/p/${projectId}/offers/${eo.id}`}
+                          className="text-sm font-medium hover:text-[var(--accent)] transition-colors inline-flex items-center gap-1.5"
+                        >
+                          <span className="truncate">{eo.vendorName}</span>
+                          <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                        </Link>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <Badge>{eo.categoryName}</Badge>
+                          <Badge tone={eo.status === "booked" ? "ok" : "neutral"}>
+                            {t.costs.statuses[eo.status]}
+                          </Badge>
+                        </div>
+                      </div>
+                      <span className="text-sm font-semibold tabular shrink-0">
+                        {formatMoney(eo.totalCents, locale)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </Card>
+        ) : (
+          <Card className="px-4 py-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="text-xs font-medium text-[var(--muted)] inline-flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
                 <span>{t.costs.externalAddonsTitle}</span>
-              </h2>
-              <p className="text-xs text-[var(--muted)] leading-relaxed">
-                {t.costs.externalAddonsHint}
-              </p>
+              </span>
+              {missingComparisonCategories.map((mc) => (
+                <CostItemFormSheet
+                  key={mc.id}
+                  projectId={projectId}
+                  offerId={offer.id}
+                  defaultCategoryId={mc.id}
+                  defaultExternal
+                  defaultLabel={mc.name}
+                  isVenueOffer
+                  categories={categories}
+                  ageGroups={ageGroups}
+                  headcount={headcount}
+                  allItems={orderedItems}
+                  locale={locale}
+                  t={t}
+                  trigger={
+                    <button
+                      type="button"
+                      className="pressable px-2.5 py-1 rounded-full bg-[var(--warn)]/12 border border-[var(--warn)]/30 text-[var(--foreground)] text-[11px] font-medium cursor-pointer hover:border-[var(--accent)]"
+                    >
+                      {tr(t.costs.quickAddMissingExternal, { category: mc.name })}
+                    </button>
+                  }
+                />
+              ))}
             </div>
             <CostItemFormSheet
               projectId={projectId}
@@ -1402,89 +1543,8 @@ export function OfferItemsAndPaymentsClient({
                 </Button>
               }
             />
-          </div>
-
-          {/* Smart 1-tap gap chips when another Location includes categories missing here */}
-          {missingComparisonCategories.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {missingComparisonCategories.map((mc) => (
-                <CostItemFormSheet
-                  key={mc.id}
-                  projectId={projectId}
-                  offerId={offer.id}
-                  defaultCategoryId={mc.id}
-                  defaultExternal
-                  defaultLabel={mc.name}
-                  isVenueOffer
-                  categories={categories}
-                  ageGroups={ageGroups}
-                  headcount={headcount}
-                  allItems={orderedItems}
-                  locale={locale}
-                  t={t}
-                  trigger={
-                    <button
-                      type="button"
-                      className="pressable px-3 py-1.5 rounded-full bg-[var(--warn)]/12 border border-[var(--warn)]/30 text-[var(--foreground)] text-xs font-medium cursor-pointer hover:border-[var(--accent)]"
-                    >
-                      {tr(t.costs.quickAddMissingExternal, { category: mc.name })}
-                    </button>
-                  }
-                />
-              ))}
-            </div>
-          ) : null}
-
-          {inlineExternalItems.length === 0 && linkedExternalOffers.length === 0 ? (
-            <p className="text-xs text-[var(--muted)] py-2">
-              {t.costs.noExternalItemsYet}
-            </p>
-          ) : null}
-
-          {inlineExternalItems.length > 0 ? (
-            <SortableList
-              items={inlineExternalItems}
-              onReorder={handleReorderExternal}
-              handleLabel={t.help.dragReorderHint}
-              renderItem={renderItemRow}
-            />
-          ) : null}
-
-          {linkedExternalOffers.length > 0 ? (
-            <div className="space-y-2 pt-2 hairline-t">
-              <p className="text-xs font-semibold text-[var(--muted)]">
-                {t.costs.linkedExternalOffersTitle}
-              </p>
-              <div className="divide-y divide-[var(--separator)]">
-                {linkedExternalOffers.map((eo) => (
-                  <div
-                    key={eo.id}
-                    className="py-2.5 flex items-center justify-between gap-2 min-w-0"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        href={`/p/${projectId}/offers/${eo.id}`}
-                        className="text-sm font-medium hover:text-[var(--accent)] transition-colors inline-flex items-center gap-1.5"
-                      >
-                        <span className="truncate">{eo.vendorName}</span>
-                        <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                      </Link>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                        <Badge>{eo.categoryName}</Badge>
-                        <Badge tone={eo.status === "booked" ? "ok" : "neutral"}>
-                          {t.costs.statuses[eo.status]}
-                        </Badge>
-                      </div>
-                    </div>
-                    <span className="text-sm font-semibold tabular shrink-0">
-                      {formatMoney(eo.totalCents, locale)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </Card>
+          </Card>
+        )
       ) : null}
 
       {/* Contact card if present */}
@@ -1537,137 +1597,137 @@ export function OfferItemsAndPaymentsClient({
         </Card>
       )}
 
-      {/* Payments card (unlocked when booked) */}
-      <Card className="p-4 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <h2 className="text-base font-semibold tracking-tight">
-              {t.costs.paymentsTitle}
-            </h2>
-            <InfoPopover title={t.help.paymentsTitle} text={t.help.payments} />
-          </div>
-          {offer.status === "booked" ? (
-            <Sheet
-              open={payOpen}
-              onOpenChange={(nextOpen) => {
-                if (nextOpen) setPaySessionKey((k) => k + 1);
-                setPayOpen(nextOpen);
-              }}
-              title={t.costs.addPayment}
-              trigger={
-                <Button variant="secondary" size="sm">
-                  <Plus className="h-4 w-4" />
-                  <span>{t.costs.addPayment}</span>
-                </Button>
-              }
-            >
-              <form
-                key={paySessionKey}
-                action={async (fd) => {
-                  await createPaymentAction(projectId, offer.id, fd);
-                  setPayOpen(false);
+      {/* Payments card — progressively disclosed only when offer is booked (or already has recorded payments) */}
+      {offer.status === "booked" || payments.length > 0 ? (
+        <Card className="p-4 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-base font-semibold tracking-tight">
+                {t.costs.paymentsTitle}
+              </h2>
+              <InfoPopover title={t.help.paymentsTitle} text={t.help.payments} />
+            </div>
+            {offer.status === "booked" ? (
+              <Sheet
+                open={payOpen}
+                onOpenChange={(nextOpen) => {
+                  if (nextOpen) setPaySessionKey((k) => k + 1);
+                  setPayOpen(nextOpen);
                 }}
-                className="space-y-4"
-              >
-                <ComboSelect
-                  name="label"
-                  label={t.pickers.paymentTypeLabel}
-                  required
-                  options={Object.values(t.pickers.payments).map((l) => ({
-                    value: l,
-                    label: l,
-                  }))}
-                  newLabel={t.pickers.paymentCustom}
-                  newPlaceholder={t.pickers.paymentCustomPlaceholder}
-                />
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <Input
-                    name="amount"
-                    inputMode="decimal"
-                    label={t.costs.paymentAmount}
-                    required
-                  />
-                  <Input name="dueDate" type="date" label={t.costs.dueDate} />
-                </div>
-                <label className="flex items-center gap-2.5 text-sm cursor-pointer">
-                  <input type="checkbox" name="paidNow" />
-                  <span>{t.costs.markPaid}</span>
-                </label>
-                <div className="flex justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setPayOpen(false)}
-                  >
-                    {t.common.cancel}
+                title={t.costs.addPayment}
+                trigger={
+                  <Button variant="secondary" size="sm">
+                    <Plus className="h-4 w-4" />
+                    <span>{t.costs.addPayment}</span>
                   </Button>
-                  <Button type="submit">{t.common.save}</Button>
-                </div>
-              </form>
-            </Sheet>
-          ) : null}
-        </div>
-
-        {offer.status === "booked" && payments.length > 0 && paymentDiffCents !== 0 ? (
-          <div className="rounded-2xl bg-[var(--warn)]/10 border border-[var(--warn)]/30 p-3 flex items-start gap-2 text-xs text-[var(--foreground)]">
-            <AlertTriangle className="h-4 w-4 text-[var(--warn)] shrink-0 mt-0.5" />
-            <span className="leading-relaxed break-words">
-              {tr(t.costs.paymentMismatchWarning, {
-                scheduled: formatMoney(scheduledSumCents, locale),
-                diff: formatMoney(Math.abs(paymentDiffCents), locale),
-                total: formatMoney(offerTotalCents, locale),
-              })}
-            </span>
-          </div>
-        ) : null}
-
-        {offer.status !== "booked" ? (
-          <p className="text-xs text-[var(--muted)]">{t.costs.paymentsBookedOnly}</p>
-        ) : payments.length === 0 ? (
-          <p className="text-xs text-[var(--muted)]">—</p>
-        ) : (
-          <div className="divide-y divide-[var(--separator)]">
-            {payments.map((p) => (
-              <SwipeToDelete
-                key={p.id}
-                deleteLabel={t.common.delete}
-                ariaLabel={`${t.common.delete} ${p.label}`}
-                disabled={pending}
-                onDelete={() => startTransition(() => deletePaymentAction(projectId, p.id))}
+                }
               >
-                <div className="py-3 px-1 flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="min-w-0 flex-1 basis-44">
-                    <p className="text-sm font-medium break-words">{p.label}</p>
-                    <p className="text-xs text-[var(--muted)]">
-                      {p.paidAt
-                        ? tr(t.costs.paidOn, { date: p.paidAt })
-                        : p.dueDate ?? "—"}
-                    </p>
+                <form
+                  key={paySessionKey}
+                  action={async (fd) => {
+                    await createPaymentAction(projectId, offer.id, fd);
+                    setPayOpen(false);
+                  }}
+                  className="space-y-4"
+                >
+                  <ComboSelect
+                    name="label"
+                    label={t.pickers.paymentTypeLabel}
+                    required
+                    options={Object.values(t.pickers.payments).map((l) => ({
+                      value: l,
+                      label: l,
+                    }))}
+                    newLabel={t.pickers.paymentCustom}
+                    newPlaceholder={t.pickers.paymentCustomPlaceholder}
+                  />
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <Input
+                      name="amount"
+                      inputMode="decimal"
+                      label={t.costs.paymentAmount}
+                      required
+                    />
+                    <Input name="dueDate" type="date" label={t.costs.dueDate} />
                   </div>
-                  <div className="flex items-center gap-2 shrink-0 ml-auto">
-                    <span className="text-sm font-semibold tabular">
-                      {formatMoney(p.amountCents, locale)}
-                    </span>
+                  <label className="flex items-center gap-2.5 text-sm cursor-pointer">
+                    <input type="checkbox" name="paidNow" />
+                    <span>{t.costs.markPaid}</span>
+                  </label>
+                  <div className="flex justify-end gap-2">
                     <Button
                       type="button"
-                      size="sm"
-                      variant={p.paidAt ? "secondary" : "primary"}
-                      disabled={pending}
-                      onClick={() =>
-                        startTransition(() =>
-                          togglePaymentPaidAction(projectId, p.id, !p.paidAt),
-                        )
-                      }
+                      variant="secondary"
+                      onClick={() => setPayOpen(false)}
                     >
-                      {p.paidAt ? t.costs.markOpen : t.costs.markPaid}
+                      {t.common.cancel}
                     </Button>
+                    <Button type="submit">{t.common.save}</Button>
                   </div>
-                </div>
-              </SwipeToDelete>
-            ))}
+                </form>
+              </Sheet>
+            ) : null}
           </div>
-        )}
-      </Card>
+
+          {offer.status === "booked" && payments.length > 0 && paymentDiffCents !== 0 ? (
+            <div className="rounded-2xl bg-[var(--warn)]/10 border border-[var(--warn)]/30 p-3 flex items-start gap-2 text-xs text-[var(--foreground)]">
+              <AlertTriangle className="h-4 w-4 text-[var(--warn)] shrink-0 mt-0.5" />
+              <span className="leading-relaxed break-words">
+                {tr(t.costs.paymentMismatchWarning, {
+                  scheduled: formatMoney(scheduledSumCents, locale),
+                  diff: formatMoney(Math.abs(paymentDiffCents), locale),
+                  total: formatMoney(offerTotalCents, locale),
+                })}
+              </span>
+            </div>
+          ) : null}
+
+          {payments.length === 0 ? (
+            <p className="text-xs text-[var(--muted)]">—</p>
+          ) : (
+            <div className="divide-y divide-[var(--separator)]">
+              {payments.map((p) => (
+                <SwipeToDelete
+                  key={p.id}
+                  deleteLabel={t.common.delete}
+                  ariaLabel={`${t.common.delete} ${p.label}`}
+                  disabled={pending}
+                  onDelete={() => startTransition(() => deletePaymentAction(projectId, p.id))}
+                >
+                  <div className="py-3 px-1 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="min-w-0 flex-1 basis-44">
+                      <p className="text-sm font-medium break-words">{p.label}</p>
+                      <p className="text-xs text-[var(--muted)]">
+                        {p.paidAt
+                          ? tr(t.costs.paidOn, { date: p.paidAt })
+                          : p.dueDate ?? "—"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 ml-auto">
+                      <span className="text-sm font-semibold tabular">
+                        {formatMoney(p.amountCents, locale)}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={p.paidAt ? "secondary" : "primary"}
+                        disabled={pending}
+                        onClick={() =>
+                          startTransition(() =>
+                            togglePaymentPaidAction(projectId, p.id, !p.paidAt),
+                          )
+                        }
+                      >
+                        {p.paidAt ? t.costs.markOpen : t.costs.markPaid}
+                      </Button>
+                    </div>
+                  </div>
+                </SwipeToDelete>
+              ))}
+            </div>
+          )}
+        </Card>
+      ) : null}
     </div>
   );
 }

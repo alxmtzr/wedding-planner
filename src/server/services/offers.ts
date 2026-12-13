@@ -230,6 +230,87 @@ export function deleteOffer(db: Db, actor: Actor, offerId: string): void {
   });
 }
 
+/**
+ * Duplicates an offer and all of its cost items as an unselected scenario
+ * ("what-if" variant) in the same category without altering active budget selection.
+ */
+export function duplicateOffer(
+  db: Db,
+  actor: Actor,
+  sourceOfferId: string,
+  customVendorName?: string,
+): string {
+  const source = getOffer(db, sourceOfferId);
+  if (!source) throw new Error("Offer not found");
+  const sourceItems = listCostItemsForOffers(db, [sourceOfferId]);
+
+  const newOfferId = crypto.randomUUID();
+  const suffix = actor.locale === "en" ? "Copy" : "Variante";
+  const vendorName = customVendorName?.trim() || `${source.vendorName} (${suffix})`;
+  const nextStatus: OfferStatus =
+    source.status === "booked" ? "quoted" : source.status;
+
+  db.transaction((tx) => {
+    tx.insert(offers)
+      .values({
+        id: newOfferId,
+        projectId: source.projectId,
+        categoryId: source.categoryId,
+        vendorName,
+        status: nextStatus,
+        isSelected: false,
+        rating: source.rating,
+        pros: [...source.pros],
+        cons: [...source.cons],
+        capacity: source.capacity,
+        headcountOverride: source.headcountOverride
+          ? { ...source.headcountOverride }
+          : null,
+        contact: { ...source.contact },
+        notes: source.notes,
+        venueOfferIds: [...source.venueOfferIds],
+        createdBy: actor.id,
+        updatedBy: actor.id,
+      })
+      .run();
+
+    sourceItems.forEach((item, idx) => {
+      tx.insert(costItems)
+        .values({
+          id: crypto.randomUUID(),
+          offerId: newOfferId,
+          categoryId: item.categoryId,
+          label: item.label,
+          type: item.type,
+          amountCents: item.amountCents,
+          quantity: item.quantity,
+          percent: item.percent,
+          percentBaseCategoryIds: [...item.percentBaseCategoryIds],
+          groupPrices: item.groupPrices ? { ...item.groupPrices } : null,
+          isOptional: item.isOptional,
+          isEnabled: item.isEnabled,
+          isExternal: item.isExternal,
+          vendorOrigin: item.vendorOrigin,
+          sortOrder: idx,
+          createdBy: actor.id,
+          updatedBy: actor.id,
+        })
+        .run();
+    });
+
+    recordAudit(tx, {
+      projectId: source.projectId,
+      userId: actor.id,
+      entity: "offer",
+      entityId: newOfferId,
+      action: "create",
+      summary: vendorName,
+    });
+  });
+
+  return newOfferId;
+}
+
 export interface CostItemInput {
   offerId: string;
   categoryId?: string;

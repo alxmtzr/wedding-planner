@@ -353,9 +353,9 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   }
 
   await page.locator('input[type="checkbox"]').first().click();
-  await expect(page.getByText("Erledigt (1)")).toBeVisible();
+  await expect(page.getByTestId("toggle-done-tasks")).toContainText("Erledigt (1)");
 
-  // Test Task Filters (Search + Status Pill) & Swipe-Left-to-Delete on Todo list!
+  // Test Task Creation, Editing via tapping the task title, Search Filter & Swipe-Left-to-Delete!
   await page.click('button:has-text("Aufgabe hinzufügen")');
   await page.fill('input[name="title"]', "Probe-Deko abholen");
   await page.click('button[type="submit"]:has-text("Speichern")');
@@ -365,9 +365,18 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await page.getByTestId("tasks-search-input").fill("Probe-Deko");
   await expect(page.getByText("Probe-Deko abholen")).toBeVisible();
 
-  // Swipe left on "Probe-Deko abholen" to reveal red iOS delete button, then tap it!
+  // Tap task title to edit title & notes in Sheet
+  await page.getByRole("button", { name: "Probe-Deko abholen", exact: true }).click();
+  await page.fill('input[name="title"]', "Probe-Deko & Kerzen abholen");
+  await page.fill('textarea[name="notes"]', "Freitag 16 Uhr");
+  await page.click('button[type="submit"]:has-text("Speichern")');
+  await expect(page.locator(".sheet-content")).toBeHidden();
+  await expect(page.getByText("Probe-Deko & Kerzen abholen")).toBeVisible();
+  await expect(page.getByText("Freitag 16 Uhr")).toBeVisible();
+
+  // Swipe left on edited task to reveal red iOS delete button, then tap it!
   const taskSwipeRow = page
-    .locator('[data-swipe-row="true"]', { hasText: "Probe-Deko abholen" })
+    .locator('[data-swipe-row="true"]', { hasText: "Probe-Deko & Kerzen abholen" })
     .first();
   await taskSwipeRow.evaluate((el) => {
     const inner = el.lastElementChild as HTMLElement;
@@ -388,8 +397,26 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   });
   await expect(taskSwipeRow).toHaveAttribute("data-swipe-open", "true");
   await taskSwipeRow.getByTestId("swipe-delete-action").click();
-  await expect(page.getByText("Probe-Deko abholen")).toHaveCount(0);
+  await expect(page.getByText("Probe-Deko & Kerzen abholen")).toHaveCount(0);
   await page.click('button:has-text("Filter zurücksetzen")');
+
+  // Verify Offer Duplication ("Variante") creates an unselected clone with all cost items
+  await page.goto(firstOfferUrl);
+  await page.getByTestId("duplicate-offer-btn").click();
+  await expect(page.getByRole("heading", { name: "Schloss Seeblick (Variante)" })).toBeVisible();
+  await expect(page.getByText("Saalmiete exklusiv")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Für Budget auswählen", exact: true }),
+  ).toBeVisible();
+
+  // Verify iOS Grouped List Settings opens Edit Sheet on category tap
+  await page.goto(`${projectUrl}/settings`);
+  await page.getByRole("button", { name: /Fotografie/ }).click();
+  await expect(page.locator(".sheet-content")).toBeVisible();
+  await page.fill('input[name="budget"]', "3200");
+  await page.click('.sheet-content button[type="submit"]:has-text("Speichern")');
+  await expect(page.locator(".sheet-content")).toBeHidden();
+  await expect(page.getByRole("button", { name: /Fotografie.*3\.200/ })).toBeVisible();
 
   // 8. Language switch check on Dashboard
   await page.goto(projectUrl);

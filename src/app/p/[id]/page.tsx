@@ -350,41 +350,79 @@ export default async function ProjectDashboardPage({
         </Card>
       </div>
 
-      {/* Audit Log / Recent Activity Feed */}
-      <Card className="p-5 space-y-3.5">
-        <div className="inline-flex items-center gap-2.5">
-          <span className="h-7 w-7 rounded-xl bg-[var(--surface-subtle)] text-[var(--muted)] inline-flex items-center justify-center shrink-0">
-            <History className="h-3.5 w-3.5" />
-          </span>
-          <h2 className="text-sm font-semibold tracking-tight">
-            {t.dashboard.recentActivity}
-          </h2>
-        </div>
-
-        {snap.auditFeed.length === 0 ? (
-          <p className="text-xs text-[var(--muted)]">{t.dashboard.noActivityYet}</p>
-        ) : (
-          <div className="divide-y divide-[var(--separator)]">
-            {snap.auditFeed.map((entry) => (
-              <div
-                key={entry.id}
-                className="py-2.5 flex items-center justify-between gap-3 text-xs min-w-0"
-              >
-                <div className="min-w-0 truncate">
-                  <span className="font-semibold">
-                    {entry.actorName ?? "System"}
-                  </span>{" "}
-                  <span className="text-[var(--muted)]">({entry.action})</span> ·{" "}
-                  <span>{entry.summary}</span>
-                </div>
-                <span className="text-[var(--muted)] tabular shrink-0 text-[11px]">
-                  {entry.createdAt.slice(0, 16).replace("T", " ")}
-                </span>
-              </div>
-            ))}
+      {/* Audit Log / Recent Activity Feed — calm, human-readable & progressively disclosed */}
+      {snap.auditFeed.length > 0 ? (
+        <Card className="p-5 space-y-3">
+          <div className="inline-flex items-center gap-2.5">
+            <span className="h-7 w-7 rounded-xl bg-[var(--surface-subtle)] text-[var(--muted)] inline-flex items-center justify-center shrink-0">
+              <History className="h-3.5 w-3.5" />
+            </span>
+            <h2 className="text-sm font-semibold tracking-tight">
+              {t.dashboard.recentActivity}
+            </h2>
           </div>
-        )}
-      </Card>
+
+          <div className="divide-y divide-[var(--separator)]">
+            {snap.auditFeed.slice(0, 3).map((entry) => {
+              const verb = t.dashboard.auditActions[entry.action] ?? entry.action;
+              return (
+                <div
+                  key={entry.id}
+                  className="py-2 flex items-center justify-between gap-3 text-xs min-w-0"
+                >
+                  <div className="min-w-0 truncate">
+                    <span className="font-medium">
+                      {entry.actorName ?? "System"}
+                    </span>{" "}
+                    <span className="text-[var(--muted)]">·</span>{" "}
+                    <span>{entry.summary}</span>{" "}
+                    <span className="text-[var(--muted)]">({verb})</span>
+                  </div>
+                  <span className="text-[var(--muted)] tabular shrink-0 text-[11px]">
+                    {entry.createdAt.slice(0, 16).replace("T", " ")}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          {snap.auditFeed.length > 3 ? (
+            <details className="group pt-1">
+              <summary className="list-none cursor-pointer text-xs font-medium text-[var(--accent)] hover:underline inline-flex items-center gap-1 select-none">
+                <span className="group-open:hidden">
+                  {tr(t.dashboard.showAllActivity, { count: snap.auditFeed.length })}
+                </span>
+                <span className="hidden group-open:inline">
+                  {t.dashboard.hideActivity}
+                </span>
+              </summary>
+              <div className="divide-y divide-[var(--separator)] mt-2 hairline-t">
+                {snap.auditFeed.slice(3).map((entry) => {
+                  const verb = t.dashboard.auditActions[entry.action] ?? entry.action;
+                  return (
+                    <div
+                      key={entry.id}
+                      className="py-2 flex items-center justify-between gap-3 text-xs min-w-0"
+                    >
+                      <div className="min-w-0 truncate">
+                        <span className="font-medium">
+                          {entry.actorName ?? "System"}
+                        </span>{" "}
+                        <span className="text-[var(--muted)]">·</span>{" "}
+                        <span>{entry.summary}</span>{" "}
+                        <span className="text-[var(--muted)]">({verb})</span>
+                      </div>
+                      <span className="text-[var(--muted)] tabular shrink-0 text-[11px]">
+                        {entry.createdAt.slice(0, 16).replace("T", " ")}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </details>
+          ) : null}
+        </Card>
+      ) : null}
     </div>
   );
 }
