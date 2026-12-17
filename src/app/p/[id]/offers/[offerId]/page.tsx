@@ -341,6 +341,8 @@ export default async function OfferDetailPage({
         linkedExternalOffers={linkedExternalOffers}
         missingComparisonCategories={missingComparisonCategories}
         payments={co.payments}
+        brideLabel={snap.project.partner1.trim() || t.costs.payers.bride}
+        groomLabel={snap.project.partner2.trim() || t.costs.payers.groom}
         categories={snap.categories.map((c) => ({ id: c.id, name: c.name }))}
         ageGroups={snap.ageGroups}
         headcount={co.headcount}

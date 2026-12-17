@@ -57,6 +57,7 @@ import {
   togglePaymentPaid,
   updateCostItem,
   updateOffer,
+  updatePaymentPayer,
 } from "./services/offers";
 import {
   createAgeGroup,
@@ -290,6 +291,7 @@ describe("server services & database integration", () => {
         offerId: castleId,
         label: "Anzahlung 30%",
         amountCents: 250_000,
+        paidBy: "bride",
         dueDate: "2026-12-20",
       });
       const balanceId = createPayment(db, sam, {
@@ -359,6 +361,11 @@ describe("server services & database integration", () => {
       expect(snap.budget.bookedCents).toBe(320_000);
       expect(snap.budget.paidCents).toBe(250_000);
       expect(snap.budget.openCents).toBe(70_000);
+      expect(snap.settlement.bridePaidCents).toBe(250_000);
+      expect(snap.settlement.debtor).toBe("groom");
+      expect(snap.settlement.settlementCents).toBe(125_000);
+      updatePaymentPayer(db, sam, depositId, "shared");
+      expect(getProjectSnapshot(db, pid, "2026-12-05")!.settlement.settlementCents).toBe(0);
       expect(snap.auditFeed.some((a) => a.actorName === "Robin")).toBe(true);
 
       updateProject(db, sam, pid, { headcountMode: "confirmed_only" });

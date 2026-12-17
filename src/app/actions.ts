@@ -14,6 +14,7 @@ import type {
   HeadcountMode,
   Meal,
   OfferStatus,
+  Payer,
   Rsvp,
   Side,
 } from "@/domain/types";
@@ -56,11 +57,13 @@ import {
   deleteOffer,
   deletePayment,
   duplicateOffer,
+  getOffer,
   reorderCostItems,
   selectOfferInCategory,
   togglePaymentPaid,
   updateCostItem,
   updateOffer,
+  updatePaymentPayer,
 } from "@/server/services/offers";
 import {
   createAgeGroup,
@@ -507,6 +510,10 @@ export async function deleteCostItemAction(projectId: string, itemId: string) {
   revalidatePath(`/p/${projectId}`, "layout");
 }
 
+function parsePayer(raw: string): Payer {
+  return raw === "bride" || raw === "groom" ? raw : "shared";
+}
+
 export async function createPaymentAction(projectId: string, offerId: string, fd: FormData) {
   const actor = await requireUser();
   const amountCents = parseMoney(str(fd, "amount")) ?? 0;
@@ -514,8 +521,33 @@ export async function createPaymentAction(projectId: string, offerId: string, fd
     offerId,
     label: str(fd, "label"),
     amountCents,
+    paidBy: parsePayer(str(fd, "paidBy")),
     dueDate: str(fd, "dueDate") || null,
     paidAt: fd.get("paidNow") === "on" ? todayIso() : null,
+  });
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function quickPayOfferAction(
+  projectId: string,
+  offerId: string,
+  label: string,
+  amountCents: number,
+  paidBy: Payer,
+) {
+  const actor = await requireUser();
+  const db = getDb();
+  const existing = getOffer(db, offerId);
+  if (!existing) throw new Error("Offer not found");
+  if (existing.status !== "booked") {
+    updateOffer(db, actor, offerId, { status: "booked" });
+  }
+  createPayment(db, actor, {
+    offerId,
+    label,
+    amountCents,
+    paidBy,
+    paidAt: todayIso(),
   });
   revalidatePath(`/p/${projectId}`, "layout");
 }
@@ -524,9 +556,20 @@ export async function togglePaymentPaidAction(
   projectId: string,
   paymentId: string,
   markPaid: boolean,
+  paidBy?: Payer,
 ) {
   const actor = await requireUser();
-  togglePaymentPaid(getDb(), actor, paymentId, markPaid ? todayIso() : null);
+  togglePaymentPaid(getDb(), actor, paymentId, markPaid ? todayIso() : null, paidBy);
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function updatePaymentPayerAction(
+  projectId: string,
+  paymentId: string,
+  paidBy: Payer,
+) {
+  const actor = await requireUser();
+  updatePaymentPayer(getDb(), actor, paymentId, paidBy);
   revalidatePath(`/p/${projectId}`, "layout");
 }
 
