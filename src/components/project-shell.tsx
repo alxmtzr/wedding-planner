@@ -11,6 +11,7 @@ import {
   UserCog,
   Users,
 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { AppBrandIcon } from "./app-brand-icon";
 import { LocaleToggle } from "./locale-toggle";
 import type { Dictionary, Locale } from "@/i18n";
@@ -38,7 +39,28 @@ export function ProjectShell({
   const pathname = usePathname();
   const base = `/p/${project.id}`;
 
-  const navItems = [
+  const [tabMinimized, setTabMinimized] = useState(false);
+  const lastScrollY = useRef(0);
+
+  // iOS 26 scroll-reactive Tab Bar minimization on mobile
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y < 48) {
+        setTabMinimized(false);
+      } else if (y - lastScrollY.current > 14) {
+        setTabMinimized(true);
+      } else if (lastScrollY.current - y > 10) {
+        setTabMinimized(false);
+      }
+      lastScrollY.current = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // 4 clean primary iOS tabs (Settings moves to top bar gear icon per iOS 26 HIG)
+  const mobileNavItems = [
     {
       href: base,
       label: t.nav.overview,
@@ -63,6 +85,10 @@ export function ProjectShell({
       icon: CheckSquare,
       active: pathname.startsWith(`${base}/tasks`),
     },
+  ];
+
+  const desktopNavItems = [
+    ...mobileNavItems,
     {
       href: `${base}/settings`,
       label: t.nav.settings,
@@ -93,7 +119,7 @@ export function ProjectShell({
           </Link>
 
           <nav className="space-y-1">
-            {navItems.map((item) => {
+            {desktopNavItems.map((item) => {
               const Icon = item.icon;
               return (
                 <Link
@@ -147,9 +173,9 @@ export function ProjectShell({
         </div>
       </aside>
 
-      {/* Mobile Liquid Glass top bar */}
+      {/* Mobile iOS 26 Floating Liquid Glass Top Bar */}
       <header className="md:hidden frosted sticky top-0 z-20 hairline-b w-full">
-        <div className="px-3.5 h-13 flex items-center justify-between gap-2 min-w-0">
+        <div className="px-4 h-12.5 flex items-center justify-between gap-2 min-w-0">
           <Link
             href="/projects"
             className="pressable inline-flex items-center gap-2 min-w-0 flex-1 text-sm font-semibold tracking-tight py-1"
@@ -159,6 +185,17 @@ export function ProjectShell({
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
           </Link>
           <div className="flex items-center gap-1.5 shrink-0">
+            <Link
+              href={`${base}/settings`}
+              aria-label={t.nav.settings}
+              className={`pressable h-8 w-8 rounded-full inline-flex items-center justify-center transition-colors ${
+                pathname.startsWith(`${base}/settings`)
+                  ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                  : "btn-secondary-glass text-[var(--muted)] hover:text-[var(--foreground)]"
+              }`}
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+            </Link>
             <Link
               href="/settings"
               aria-label={t.nav.accountSettings}
@@ -170,26 +207,31 @@ export function ProjectShell({
         </div>
       </header>
 
-      {/* Main content area */}
-      <main className="flex-1 min-w-0 w-full max-w-full md:pl-[16.5rem] pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-10">
+      {/* Main content area — content scrolls cleanly underneath the floating Liquid Glass Tab Bar */}
+      <main className="flex-1 min-w-0 w-full max-w-full md:pl-[16.5rem] pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-10">
         <div
           key={pathname}
-          className="animate-page mx-auto max-w-5xl w-full min-w-0 px-4 sm:px-6 py-5 sm:py-8"
+          className="animate-page mx-auto max-w-5xl w-full min-w-0 px-4 sm:px-6 py-4 sm:py-8"
         >
           {children}
         </div>
       </main>
 
-      {/* Mobile iOS 26 floating Liquid Glass tab bar pill */}
-      <nav className="md:hidden fixed inset-x-2.5 bottom-[max(0.55rem,env(safe-area-inset-bottom))] z-30 rounded-[26px] liquid-glass px-1 py-1">
-        <div className="grid grid-cols-5 gap-0.5">
-          {navItems.map((item) => {
+      {/* Mobile iOS 26 Floating 4-Tab Liquid Glass Capsule (minimizes smoothly on scroll down) */}
+      <nav
+        aria-label="Primary"
+        className={`md:hidden fixed inset-x-4 bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-30 rounded-full liquid-glass px-1.5 py-1 transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+          tabMinimized ? "translate-y-2 scale-[0.94] opacity-90" : "translate-y-0 scale-100 opacity-100"
+        }`}
+      >
+        <div className="grid grid-cols-4 gap-1">
+          {mobileNavItems.map((item) => {
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`pressable min-w-0 py-1.5 rounded-[20px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-all duration-200 ${
+                className={`pressable min-w-0 py-1.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-all duration-200 ${
                   item.active
                     ? "bg-[var(--accent-soft)] text-[var(--accent)]"
                     : "text-[var(--muted)] hover:text-[var(--foreground)]"
@@ -197,10 +239,10 @@ export function ProjectShell({
               >
                 <Icon
                   className={`h-[19px] w-[19px] transition-transform duration-200 ${
-                    item.active ? "scale-110" : "scale-100"
+                    item.active ? "scale-105" : "scale-100"
                   }`}
                 />
-                <span className="truncate max-w-full px-0.5 leading-tight">
+                <span className="truncate max-w-full px-1 leading-tight">
                   {item.label}
                 </span>
               </Link>

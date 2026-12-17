@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, Building2, Columns2 } from "lucide-react";
-import { HeadcountModeBanner } from "@/components/headcount-mode-banner";
-import { InfoPopover } from "@/components/info-popover";
 import { Card, SectionHeader } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
 import { adultHeadcount, resolveContributionCents } from "@/domain/headcount";
@@ -196,8 +194,9 @@ export default async function CostsOverviewPage({
 
   const paymentRows: PaymentHubRow[] = snap.offers.flatMap((co) => {
     const catName = catNameById.get(co.offer.categoryId) ?? "";
-    return co.payments.map((p) => ({
+    const scheduled = co.payments.map((p) => ({
       id: p.id,
+      source: "payment" as const,
       offerId: co.offer.id,
       vendorName: co.offer.vendorName,
       categoryName: catName,
@@ -207,20 +206,60 @@ export default async function CostsOverviewPage({
       dueDate: p.dueDate,
       paidAt: p.paidAt,
     }));
+
+    if (!isActiveOffer(co.offer)) return scheduled;
+
+    const amountById = new Map(co.totals.items.map((r) => [r.itemId, r]));
+    const itemRows = co.items
+      .filter((item) => {
+        const res = amountById.get(item.id);
+        return res && res.counted && res.amountCents > 0;
+      })
+      .map((item) => ({
+        id: item.id,
+        source: "cost_item" as const,
+        offerId: co.offer.id,
+        vendorName: co.offer.vendorName,
+        categoryName: catNameById.get(item.categoryId) ?? catName,
+        label: item.label,
+        amountCents: amountById.get(item.id)!.amountCents,
+        paidBy: item.paidBy,
+        dueDate: null,
+        paidAt: item.isPaid ? (item.paidAt ?? item.updatedAt.slice(0, 10)) : null,
+      }));
+
+    return [...scheduled, ...itemRows];
   });
 
   const unpaidOffers: UnpaidOfferBalanceView[] = snap.offers
     .filter((co) => isActiveOffer(co.offer))
     .map((co) => {
-      const offerPaidCents = co.payments
+      const offerPaidPayments = co.payments
         .filter((p) => Boolean(p.paidAt))
         .reduce((acc, p) => acc + p.amountCents, 0);
+      const amountById = new Map(co.totals.items.map((r) => [r.itemId, r]));
+      const offerPaidItems = co.items
+        .filter((item) => item.isPaid)
+        .reduce((acc, item) => {
+          const res = amountById.get(item.id);
+          return acc + (res && res.counted ? res.amountCents : 0);
+        }, 0);
+      const offerUnpaidItems = co.items
+        .filter((item) => !item.isPaid)
+        .reduce((acc, item) => {
+          const res = amountById.get(item.id);
+          return acc + (res && res.counted && res.amountCents > 0 ? res.amountCents : 0);
+        }, 0);
       const scheduledUnpaidCents = co.payments
         .filter((p) => !p.paidAt)
         .reduce((acc, p) => acc + p.amountCents, 0);
       const remainingCents = Math.max(
         0,
-        co.totals.totalCents - offerPaidCents - scheduledUnpaidCents,
+        co.totals.totalCents -
+          offerPaidPayments -
+          offerPaidItems -
+          offerUnpaidItems -
+          scheduledUnpaidCents,
       );
       return {
         offerId: co.offer.id,
@@ -228,55 +267,27 @@ export default async function CostsOverviewPage({
         categoryName: catNameById.get(co.offer.categoryId) ?? "",
         isBooked: co.offer.status === "booked",
         totalCents: co.totals.totalCents,
-        paidCents: offerPaidCents,
+        paidCents: offerPaidPayments + offerPaidItems,
         remainingCents,
       };
     })
     .filter((u) => u.remainingCents > 0);
 
   return (
-    <div className="space-y-6 min-w-0">
-      <SectionHeader
-        title={t.costs.title}
-        subtitle={t.costs.subtitle}
-        info={
-          <InfoPopover
-            title={t.help.costsArchitectureTitle}
-            text={t.help.costsArchitecture}
-          />
-        }
-      />
+    <div className="space-y-5 min-w-0">
+      <SectionHeader title={t.costs.title} />
 
-      <HeadcountModeBanner
-        projectId={id}
-        headcountMode={snap.project.headcountMode}
-        expectedCount={snap.guestSummary.expected}
-        confirmedCount={snap.guestSummary.rsvp.yes}
-        t={t}
-      />
-
-      {/* Budget KPI summary bar */}
-      <Card className="p-4 sm:p-5 space-y-4">
+      {/* Calm, compact Budget KPI summary bar */}
+      <Card className="p-4 sm:p-5 space-y-3.5">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div className="min-w-0">
-            <div className="flex items-center gap-1 text-xs font-medium text-[var(--muted)]">
-              <span className="truncate">
-                {hasContributions ? t.dashboard.netPlanned : t.dashboard.planned}
-              </span>
-              <InfoPopover
-                title={t.help.budgetOverviewTitle}
-                text={t.help.budgetOverview}
-              />
-            </div>
-            <p className="text-xl sm:text-2xl font-semibold tracking-tight tabular mt-1 truncate">
-              {formatMoney(effectivePlanned, locale, false)}
+            <p className="text-xs font-medium text-[var(--muted)] truncate">
+              {t.dashboard.planned}
             </p>
-            {hasContributions ? (
-              <p className="text-[11px] text-[var(--ok)] font-medium tabular truncate">
-                {formatMoney(snap.budget.plannedCents, locale, false)} −{" "}
-                {formatMoney(snap.budget.contributionsCents, locale, false)}
-              </p>
-            ) : snap.budget.totalBudgetCents !== null ? (
+            <p className="text-xl sm:text-2xl font-semibold tracking-tight tabular mt-1 truncate">
+              {formatMoney(snap.budget.plannedCents, locale, false)}
+            </p>
+            {snap.budget.totalBudgetCents !== null ? (
               <p className="text-[11px] text-[var(--muted)] tabular truncate">
                 {t.dashboard.budgetLimit}: {formatMoney(snap.budget.totalBudgetCents, locale, false)}
               </p>
@@ -307,6 +318,21 @@ export default async function CostsOverviewPage({
             </p>
           </div>
         </div>
+
+        {snap.budget.contributionsCents > 0 ? (
+          <div className="pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-medium text-[var(--muted)]">
+              {t.dashboard.netPlanned}
+            </span>
+            <span className="tabular font-semibold text-[var(--ok)]">
+              {formatMoney(snap.budget.netPlannedCents, locale, false)}{" "}
+              <span className="font-normal text-[var(--muted)]">
+                ({formatMoney(snap.budget.plannedCents, locale, false)} −{" "}
+                {formatMoney(snap.budget.contributionsCents, locale, false)})
+              </span>
+            </span>
+          </div>
+        ) : null}
 
         {overallPct !== null ? (
           <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
@@ -345,18 +371,13 @@ export default async function CostsOverviewPage({
             {venueCatId ? (
               <section className="space-y-3.5 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="min-w-0">
-                    <Link
-                      href={`/p/${id}/costs/${venueCatId}`}
-                      className="text-base font-semibold tracking-tight inline-flex items-center gap-2 hover:text-[var(--accent)] transition-colors"
-                    >
-                      <Building2 className="h-4 w-4 text-[var(--accent)] shrink-0" />
-                      <span>{t.costs.tabLocations}</span>
-                    </Link>
-                    <p className="text-xs text-[var(--muted)] mt-0.5 leading-relaxed">
-                      {t.costs.locationsSubtitle}
-                    </p>
-                  </div>
+                  <Link
+                    href={`/p/${id}/costs/${venueCatId}`}
+                    className="text-base font-semibold tracking-tight inline-flex items-center gap-2 hover:text-[var(--accent)] transition-colors"
+                  >
+                    <Building2 className="h-4 w-4 text-[var(--accent)] shrink-0" />
+                    <span>{t.costs.tabLocations}</span>
+                  </Link>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {venueSummaryItems.length >= 2 ? (
                       <Link

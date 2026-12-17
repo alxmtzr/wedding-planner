@@ -1,5 +1,5 @@
 import "server-only";
-import { computeBudget, type BudgetSummary } from "@/domain/budget";
+import { computeBudget, isActiveOffer, type BudgetSummary } from "@/domain/budget";
 import { daysBetween, todayIso } from "@/domain/dates";
 import { summarizeGuests, type GuestSummary } from "@/domain/guests";
 import {
@@ -131,6 +131,30 @@ export function getProjectSnapshot(
     }
   }
 
+  const activeOfferIds = new Set(
+    computedOffers.filter((co) => isActiveOffer(co.offer)).map((co) => co.offer.id),
+  );
+
+  const paidCostItemEntries = computedOffers
+    .filter((co) => activeOfferIds.has(co.offer.id))
+    .flatMap((co) => {
+      const amountById = new Map(co.totals.items.map((r) => [r.itemId, r]));
+      return co.items
+        .filter((item) => item.isPaid)
+        .map((item) => {
+          const res = amountById.get(item.id);
+          const amountCents = res && res.counted ? res.amountCents : 0;
+          return {
+            offerId: co.offer.id,
+            categoryId: item.categoryId,
+            amountCents,
+            paidBy: item.paidBy,
+            paidAt: item.paidAt ?? item.updatedAt.slice(0, 10),
+          };
+        })
+        .filter((x) => x.amountCents > 0);
+    });
+
   const budget = computeBudget(
     project.totalBudgetCents,
     categories.map((c) => ({ id: c.id, budgetCents: c.budgetCents })),
@@ -154,15 +178,25 @@ export function getProjectSnapshot(
         receivedAt: c.receivedAt,
       };
     }),
+    paidCostItemEntries.map((ip) => ({
+      offerId: ip.offerId,
+      categoryId: ip.categoryId,
+      amountCents: ip.amountCents,
+    })),
   );
 
-  const settlement = computeSettlement(
-    allPayments.map((p) => ({
+  const settlement = computeSettlement([
+    ...allPayments.map((p) => ({
       amountCents: p.amountCents,
       paidBy: p.paidBy,
       paidAt: p.paidAt,
     })),
-  );
+    ...paidCostItemEntries.map((ip) => ({
+      amountCents: ip.amountCents,
+      paidBy: ip.paidBy,
+      paidAt: ip.paidAt,
+    })),
+  ]);
 
   const vendorByOfferId = new Map(rawOffers.map((o) => [o.id, o.vendorName]));
   const duePayments = upcomingPayments(allPayments, today, 45).map((p) => ({

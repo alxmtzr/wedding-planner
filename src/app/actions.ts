@@ -458,6 +458,8 @@ function parseItemForm(fd: FormData, projectAgeGroups: readonly Pick<AgeGroup, "
 
   const isExternal = fd.get("isExternal") === "on";
   const vendorOrigin = isExternal ? str(fd, "vendorOrigin") : "";
+  const isPaid = fd.get("isPaid") === "on";
+  const paidBy = parsePayer(str(fd, "paidBy"));
 
   return {
     categoryId: str(fd, "categoryId") || undefined,
@@ -471,6 +473,9 @@ function parseItemForm(fd: FormData, projectAgeGroups: readonly Pick<AgeGroup, "
     isOptional: fd.get("isOptional") === "on",
     isExternal,
     vendorOrigin,
+    isPaid,
+    paidBy,
+    paidAt: isPaid ? todayIso() : null,
   };
 }
 
@@ -501,6 +506,21 @@ export async function toggleCostItemEnabledAction(
 ) {
   const actor = await requireUser();
   updateCostItem(getDb(), actor, itemId, { isEnabled: enabled });
+  revalidatePath(`/p/${projectId}`, "layout");
+}
+
+export async function toggleCostItemPaidAction(
+  projectId: string,
+  itemId: string,
+  isPaid: boolean,
+  paidBy?: Payer,
+) {
+  const actor = await requireUser();
+  updateCostItem(getDb(), actor, itemId, {
+    isPaid,
+    ...(paidBy ? { paidBy } : {}),
+    paidAt: isPaid ? todayIso() : null,
+  });
   revalidatePath(`/p/${projectId}`, "layout");
 }
 

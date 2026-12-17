@@ -1,5 +1,6 @@
 "use client";
 
+import * as Popover from "@radix-ui/react-popover";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -24,6 +25,7 @@ import {
   reorderCostItemsAction,
   selectOfferAction,
   toggleCostItemEnabledAction,
+  toggleCostItemPaidAction,
   togglePaymentPaidAction,
   updateCostItemAction,
   updateOfferAction,
@@ -76,24 +78,113 @@ export function OfferBudgetSelectControl({
   const [pending, startTransition] = useTransition();
   const active = isSelected || status === "booked";
   return (
-    <div className="inline-flex items-center gap-1.5">
-      <InfoPopover
-        title={t.help.selectForBudgetTitle}
-        text={t.help.selectForBudget}
-      />
-      <Button
-        type="button"
-        size="sm"
-        variant={active ? "primary" : "secondary"}
-        disabled={pending || status === "booked"}
-        onClick={() =>
-          startTransition(() => selectOfferAction(projectId, offerId, !isSelected))
-        }
-      >
-        {active ? <Check className="h-3.5 w-3.5" /> : null}
-        <span>{active ? t.costs.selectedForBudget : t.costs.selectForBudget}</span>
-      </Button>
-    </div>
+    <Button
+      type="button"
+      size="sm"
+      variant={active ? "primary" : "secondary"}
+      disabled={pending || status === "booked"}
+      onClick={() =>
+        startTransition(() => selectOfferAction(projectId, offerId, !isSelected))
+      }
+    >
+      {active ? <Check className="h-3.5 w-3.5" /> : null}
+      <span>{active ? t.costs.selectedForBudget : t.costs.selectForBudget}</span>
+    </Button>
+  );
+}
+
+function CostItemPaidPill({
+  projectId,
+  itemId,
+  isPaid,
+  paidBy,
+  brideLabel,
+  groomLabel,
+  disabled,
+  t,
+}: {
+  projectId: string;
+  itemId: string;
+  isPaid: boolean;
+  paidBy: Payer;
+  brideLabel: string;
+  groomLabel: string;
+  disabled: boolean;
+  t: Dictionary;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  const payerLabel = (p: Payer) =>
+    p === "bride" ? brideLabel : p === "groom" ? groomLabel : t.costs.payers.shared;
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button
+          type="button"
+          data-testid={`item-paid-pill-${itemId}`}
+          disabled={disabled || pending}
+          className={`pressable inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border cursor-pointer shrink-0 transition-colors ${
+            isPaid
+              ? "bg-[var(--ok)]/14 text-[var(--ok)] border-[var(--ok)]/25"
+              : "bg-[var(--surface-subtle)] text-[var(--muted)] border-[var(--glass-border)] hover:text-[var(--foreground)]"
+          }`}
+        >
+          {isPaid ? <Check className="h-3 w-3" /> : null}
+          <span>{isPaid ? payerLabel(paidBy) : t.dashboard.open}</span>
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          side="bottom"
+          align="end"
+          sideOffset={6}
+          collisionPadding={12}
+          className="popover-content liquid-glass z-50 w-48 rounded-2xl p-1.5 shadow-xl text-xs focus:outline-none"
+        >
+          {(["bride", "groom", "shared"] as Payer[]).map((payer) => {
+            const active = isPaid && paidBy === payer;
+            return (
+              <button
+                key={payer}
+                type="button"
+                data-testid={`item-pay-${itemId}-${payer}`}
+                onClick={() => {
+                  setOpen(false);
+                  startTransition(() =>
+                    toggleCostItemPaidAction(projectId, itemId, true, payer),
+                  );
+                }}
+                className={`pressable w-full px-3 py-2 rounded-xl font-medium flex items-center justify-between gap-2 cursor-pointer ${
+                  active
+                    ? "bg-[var(--ok)]/14 text-[var(--ok)]"
+                    : "text-[var(--foreground)] hover:bg-[var(--surface-subtle)]"
+                }`}
+              >
+                <span>{payerLabel(payer)}</span>
+                {active ? <Check className="h-3.5 w-3.5" /> : null}
+              </button>
+            );
+          })}
+          {isPaid ? (
+            <button
+              type="button"
+              data-testid={`item-pay-${itemId}-open`}
+              onClick={() => {
+                setOpen(false);
+                startTransition(() =>
+                  toggleCostItemPaidAction(projectId, itemId, false),
+                );
+              }}
+              className="pressable w-full px-3 py-2 rounded-xl font-medium text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)] text-left cursor-pointer mt-0.5 border-t border-[var(--separator)]"
+            >
+              {t.costs.markOpen}
+            </button>
+          ) : null}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 
@@ -415,22 +506,17 @@ function CostItemFormBody({
       className="space-y-4"
     >
       {!existing ? (
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-medium text-[var(--muted)] px-0.5">
-            {t.costs.quickVenuePerks}
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {presets.map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => applyPreset(p)}
-                className="pressable px-3 py-1 rounded-full btn-secondary-glass hover:border-[var(--accent)]/40 hover:text-[var(--accent)] text-xs font-medium cursor-pointer"
-              >
-                + {p.label}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-nowrap gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1">
+          {presets.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => applyPreset(p)}
+              className="pressable shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full btn-secondary-glass hover:border-[var(--accent)]/40 hover:text-[var(--accent)] text-xs font-medium cursor-pointer"
+            >
+              + {p.label}
+            </button>
+          ))}
         </div>
       ) : null}
 
@@ -753,48 +839,49 @@ function CostItemFormBody({
       )}
 
       <div className="flex items-center justify-between gap-2">
-        <label className="flex items-center gap-2.5 text-sm cursor-pointer min-w-0">
+        <label className="flex items-center justify-between gap-2.5 text-sm cursor-pointer min-w-0 w-full">
+          <span className="truncate">{t.costs.optionalItem}</span>
           <input
             type="checkbox"
             name="isOptional"
             checked={isOptional}
             onChange={(e) => setIsOptional(e.target.checked)}
-            className="shrink-0"
+            className="ios-switch shrink-0"
           />
-          <span className="truncate">{t.costs.optionalItem}</span>
         </label>
-        <InfoPopover title={t.help.optionalItemTitle} text={t.help.optionalItem} />
       </div>
 
-      {/* Live calculation preview before saving */}
-      <div
-        data-testid="live-item-preview"
-        className="rounded-2xl glass-inset px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
-      >
-        <div className="min-w-0 flex-1 basis-40">
-          <p className="text-[11px] font-medium text-[var(--muted)]">
-            {t.costs.liveCalculationPreview}
-          </p>
-          <p className="text-xs text-[var(--foreground)] tabular break-words">
-            {describeCostItemFormula(draftItem, ageGroups, headcount, locale, t)}
-          </p>
-        </div>
-        <span
-          className={`text-base font-semibold tabular shrink-0 ${
-            draftAmountResult < 0 ? "text-[var(--ok)]" : ""
-          }`}
+      {/* Sticky live preview + Save footer so Save is always reachable on iPhone */}
+      <div className="sticky bottom-0 -mx-5 sm:-mx-6 px-5 sm:px-6 pt-3 pb-1 bg-[var(--surface-solid)]/95 backdrop-blur-md border-t border-[var(--separator)] space-y-2.5">
+        <div
+          data-testid="live-item-preview"
+          className="flex items-center justify-between gap-2"
         >
-          {draftItem.type !== "discount" && draftAmountResult === 0
-            ? t.costs.includedNoExtra
-            : formatMoney(draftAmountResult, locale)}
-        </span>
-      </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-medium text-[var(--muted)]">
+              {t.costs.liveCalculationPreview}
+            </p>
+            <p className="text-xs text-[var(--foreground)] tabular truncate">
+              {describeCostItemFormula(draftItem, ageGroups, headcount, locale, t)}
+            </p>
+          </div>
+          <span
+            className={`text-base font-semibold tabular shrink-0 ${
+              draftAmountResult < 0 ? "text-[var(--ok)]" : ""
+            }`}
+          >
+            {draftItem.type !== "discount" && draftAmountResult === 0
+              ? t.costs.includedNoExtra
+              : formatMoney(draftAmountResult, locale)}
+          </span>
+        </div>
 
-      <div className="flex justify-end gap-2 pt-2">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          {t.common.cancel}
-        </Button>
-        <Button type="submit">{t.common.save}</Button>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            {t.common.cancel}
+          </Button>
+          <Button type="submit">{t.common.save}</Button>
+        </div>
       </div>
     </form>
   );
@@ -1298,6 +1385,19 @@ export function OfferItemsAndPaymentsClient({
               />
             ) : null}
 
+            {(item.type !== "discount" && res.amountCents > 0) ? (
+              <CostItemPaidPill
+                projectId={projectId}
+                itemId={item.id}
+                isPaid={Boolean(item.isPaid)}
+                paidBy={item.paidBy ?? "shared"}
+                brideLabel={brideLabel}
+                groomLabel={groomLabel}
+                disabled={pending}
+                t={t}
+              />
+            ) : null}
+
             {item.type !== "discount" && res.amountCents === 0 ? (
               <span className="text-right">
                 <Badge tone="ok">{t.costs.includedNoExtra}</Badge>
@@ -1348,13 +1448,7 @@ export function OfferItemsAndPaymentsClient({
       {/* 1. Direct Cost Items card with Drag & Drop + Swipe-to-Delete */}
       <Card className="p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <h2 className="text-base font-semibold tracking-tight">{t.costs.itemsTitle}</h2>
-            <InfoPopover
-              title={t.help.itemCategoryTitle}
-              text={`${t.help.itemCategory} (${t.help.swipeDeleteHint})`}
-            />
-          </div>
+          <h2 className="text-base font-semibold tracking-tight">{t.costs.itemsTitle}</h2>
           <CostItemFormSheet
             projectId={projectId}
             offerId={offer.id}
@@ -1609,12 +1703,9 @@ export function OfferItemsAndPaymentsClient({
       {offer.status === "booked" || payments.length > 0 ? (
         <Card className="p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-base font-semibold tracking-tight">
-                {t.costs.paymentsTitle}
-              </h2>
-              <InfoPopover title={t.help.paymentsTitle} text={t.help.payments} />
-            </div>
+            <h2 className="text-base font-semibold tracking-tight">
+              {t.costs.paymentsTitle}
+            </h2>
             {offer.status === "booked" ? (
               <Sheet
                 open={payOpen}

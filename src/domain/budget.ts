@@ -29,6 +29,12 @@ export interface BudgetContribution {
   receivedAt: IsoDate | null;
 }
 
+export interface BudgetPaidItem {
+  offerId: Id;
+  categoryId: Id;
+  amountCents: Cents;
+}
+
 export type BudgetState = "ok" | "warning" | "over" | "none";
 
 export interface CategoryBudget {
@@ -95,6 +101,7 @@ export function computeBudget(
   offers: readonly BudgetOffer[],
   payments: readonly BudgetPayment[],
   contributions: readonly BudgetContribution[] = [],
+  paidItems: readonly BudgetPaidItem[] = [],
 ): BudgetSummary {
   const planned: Record<Id, Cents> = {};
   const booked: Record<Id, Cents> = {};
@@ -142,6 +149,12 @@ export function computeBudget(
     if (!offer || !payment.paidAt) continue;
     paid[offer.categoryId] = (paid[offer.categoryId] ?? 0) + payment.amountCents;
     offerPaidTotal[offer.id] = (offerPaidTotal[offer.id] ?? 0) + payment.amountCents;
+  }
+
+  for (const ip of paidItems) {
+    if (ip.amountCents <= 0) continue;
+    paid[ip.categoryId] = (paid[ip.categoryId] ?? 0) + ip.amountCents;
+    offerPaidTotal[ip.offerId] = (offerPaidTotal[ip.offerId] ?? 0) + ip.amountCents;
   }
 
   let openCents = 0;

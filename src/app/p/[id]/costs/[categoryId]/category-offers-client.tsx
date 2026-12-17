@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { createOfferAction, selectOfferAction } from "@/app/actions";
-import { InfoPopover } from "@/components/info-popover";
 import { OfferExportMenu } from "@/components/offer-export-menu";
 import { Sheet } from "@/components/sheet";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
@@ -216,20 +215,16 @@ function NewOfferFormBody({
       ) : null}
 
       <div className="flex items-center justify-between gap-2 rounded-2xl glass-inset px-3.5 py-2.5">
-        <label className="flex items-center gap-2.5 text-sm cursor-pointer min-w-0">
+        <label className="flex items-center justify-between gap-2.5 text-sm cursor-pointer min-w-0 w-full">
+          <span className="truncate">{t.costs.selectForBudget}</span>
           <input
             type="checkbox"
             name="isSelected"
             defaultChecked={scopeSpecific}
             key={scopeSpecific ? "scoped" : "general"}
-            className="shrink-0"
+            className="ios-switch shrink-0"
           />
-          <span className="truncate">{t.costs.selectForBudget}</span>
         </label>
-        <InfoPopover
-          title={t.help.selectForBudgetTitle}
-          text={t.help.selectForBudget}
-        />
       </div>
 
       <button
@@ -307,10 +302,6 @@ export function CategoryOffersClient({
     <div className="space-y-4 min-w-0">
       {!hideCompareToolbar && offers.length >= 2 ? (
         <div className="flex items-center justify-end gap-1.5">
-          <InfoPopover
-            title={t.help.compareCheckboxTitle}
-            text={t.help.compareCheckbox}
-          />
           <Link
             href={`/p/${projectId}/costs/compare?categoryId=${categoryId}&ids=${compareIds.join(",")}`}
             className="pressable min-h-9 px-4 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--accent)]/16"
@@ -413,61 +404,19 @@ export function CategoryOffersClient({
                     ) : null}
                   </div>
 
-                  <div className="pt-1.5 space-y-1">
-                    {isVenueCategory ? (
-                      <p className="text-[11px] font-medium text-[var(--muted)]">
-                        {t.costs.packageTotal}
-                      </p>
-                    ) : null}
+                  <div className="pt-1 space-y-0.5">
                     <p className="text-[26px] leading-tight font-semibold tracking-[-0.024em] tabular">
                       {formatMoney(o.totalCents, locale)}
                     </p>
-                    {hasExternal && o.venueDirectCents !== undefined ? (
-                      <p className="text-xs text-[var(--muted)] tabular break-words">
-                        {tr(t.costs.venueOfferPart, {
-                          amount: formatMoney(o.venueDirectCents, locale),
-                        })}{" "}
-                        ·{" "}
-                        <span className="text-[var(--accent)] font-medium">
-                          {tr(t.costs.externalPart, {
-                            amount: formatMoney(o.externalTotalCents ?? 0, locale),
-                          })}
-                        </span>
-                      </p>
-                    ) : null}
-                    {o.perGuestCents !== null ? (
-                      <p className="text-xs text-[var(--muted)] tabular">
-                        {formatMoney(o.perGuestCents, locale)} ·{" "}
-                        {tr(t.costs.perGuest, { count: o.headcount })}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  {isVenueCategory &&
-                  o.coveredCategoryNames &&
-                  o.coveredCategoryNames.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                      <span className="text-[11px] text-[var(--muted)] mr-0.5">
-                        {t.costs.coveredServices}
-                      </span>
-                      {o.coveredCategoryNames.slice(0, 3).map((cn) => (
-                        <Badge key={cn}>{cn}</Badge>
-                      ))}
-                      {o.coveredCategoryNames.length > 3 ? (
-                        <Badge>+{o.coveredCategoryNames.length - 3}</Badge>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  {isVenueCategory &&
-                  o.missingCategoryNames &&
-                  o.missingCategoryNames.length > 0 ? (
-                    <p className="text-[11px] text-[var(--warn)] leading-relaxed break-words">
-                      {tr(t.costs.missingVsOtherLocations, {
-                        categories: o.missingCategoryNames.join(", "),
-                      })}
+                    <p className="text-xs text-[var(--muted)] tabular break-words">
+                      {o.perGuestCents !== null
+                        ? `${formatMoney(o.perGuestCents, locale)} · ${tr(t.costs.perGuest, { count: o.headcount })}`
+                        : null}
+                      {hasExternal && o.venueDirectCents !== undefined
+                        ? `${o.perGuestCents !== null ? " · " : ""}${tr(t.costs.externalPart, { amount: formatMoney(o.externalTotalCents ?? 0, locale) })}`
+                        : null}
                     </p>
-                  ) : null}
+                  </div>
 
                   {o.overCapacity && o.capacity ? (
                     <p className="text-xs text-[var(--warn)] inline-flex items-center gap-1">
@@ -503,28 +452,22 @@ export function CategoryOffersClient({
                     />
                   </div>
                   {o.status !== "rejected" ? (
-                    <div className="inline-flex items-center gap-1">
-                      <InfoPopover
-                        title={t.help.selectForBudgetTitle}
-                        text={t.help.selectForBudget}
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={active ? "primary" : "secondary"}
-                        disabled={pending || o.status === "booked"}
-                        onClick={() =>
-                          startTransition(() =>
-                            selectOfferAction(projectId, o.id, !o.isSelected),
-                          )
-                        }
-                      >
-                        {active ? <Check className="h-3.5 w-3.5" /> : null}
-                        <span>
-                          {active ? t.costs.selectedForBudget : t.costs.selectForBudget}
-                        </span>
-                      </Button>
-                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={active ? "primary" : "secondary"}
+                      disabled={pending || o.status === "booked"}
+                      onClick={() =>
+                        startTransition(() =>
+                          selectOfferAction(projectId, o.id, !o.isSelected),
+                        )
+                      }
+                    >
+                      {active ? <Check className="h-3.5 w-3.5" /> : null}
+                      <span>
+                        {active ? t.costs.selectedForBudget : t.costs.selectForBudget}
+                      </span>
+                    </Button>
                   ) : null}
                 </div>
               </Card>

@@ -40,6 +40,7 @@ import {
   SlidersHorizontal,
   Trash2,
   Upload,
+  Users,
 } from "lucide-react";
 import React, { useId, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import {
@@ -686,6 +687,7 @@ export function GuestsClient({
   const [mealFilter, setMealFilter] = useState<Meal | "">("");
   const [customGroupFilter, setCustomGroupFilter] = useState<string>("");
   const [importOpen, setImportOpen] = useState(false);
+  const [householdsOpen, setHouseholdsOpen] = useState(false);
   const [importMsg, setImportMsg] = useState<string | null>(null);
 
   // Bulk group assignment state
@@ -1074,12 +1076,6 @@ export function GuestsClient({
     <div className="space-y-4 min-w-0">
       <SectionHeader
         title={t.guests.title}
-        info={
-          <InfoPopover
-            title={t.help.guestGroupVsHouseholdTitle}
-            text={t.help.guestGroup}
-          />
-        }
         action={
           <div className="flex items-center gap-2">
             {/* Secondary actions tucked cleanly into an iOS "More" (⋯) popover */}
@@ -1115,6 +1111,22 @@ export function GuestsClient({
                       {selecting ? t.guests.doneSelecting : t.guests.selectToGroup}
                     </span>
                   </button>
+
+                  {households.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        setHouseholdsOpen(true);
+                      }}
+                      className="pressable w-full px-3 py-2.5 rounded-xl font-medium flex items-center gap-2.5 hover:bg-[var(--surface-subtle)] text-left cursor-pointer"
+                    >
+                      <Users className="h-4 w-4 text-[var(--accent)] shrink-0" />
+                      <span>
+                        {t.guests.householdsSection} ({households.length})
+                      </span>
+                    </button>
+                  ) : null}
 
                   <button
                     type="button"
@@ -1639,62 +1651,55 @@ export function GuestsClient({
         </DndContext>
       )}
 
-      {/* Households bulk-RSVP helper — progressively disclosed so large weddings stay calm */}
-      {households.length > 0 ? (
-        <Card className="px-4 py-3.5 sm:px-5 sm:py-4">
-          <details className="group">
-            <summary className="list-none cursor-pointer flex items-center justify-between gap-2 text-sm font-semibold tracking-tight select-none">
-              <span className="inline-flex items-center gap-2">
-                <span>{t.guests.householdsSection}</span>
-                <Badge>{households.length}</Badge>
-              </span>
-              <ChevronDown className="h-4 w-4 text-[var(--muted)] transition-transform duration-200 group-open:rotate-180 shrink-0" />
-            </summary>
-            <div className="divide-y divide-[var(--separator)] pt-2 mt-2.5 hairline-t">
-              {households.map((hh) => (
-                <div
-                  key={hh.id}
-                  className="py-2.5 flex flex-wrap items-center justify-between gap-2"
+      {/* Households bulk-RSVP Sheet (triggered from the ⋯ menu) */}
+      <Sheet
+        open={householdsOpen}
+        onOpenChange={setHouseholdsOpen}
+        title={t.guests.householdsSection}
+      >
+        <div className="divide-y divide-[var(--separator)]">
+          {households.map((hh) => (
+            <div
+              key={hh.id}
+              className="py-3 flex flex-wrap items-center justify-between gap-2"
+            >
+              <div>
+                <span className="text-sm font-medium">{hh.name}</span>
+                <span className="text-xs text-[var(--muted)] ml-2">
+                  ({hh.memberCount})
+                </span>
+                {hh.address ? (
+                  <p className="text-xs text-[var(--muted)]">{hh.address}</p>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={pending}
+                  onClick={() =>
+                    startTransition(() => householdRsvpAction(projectId, hh.id, "yes"))
+                  }
                 >
-                  <div>
-                    <span className="text-sm font-medium">{hh.name}</span>
-                    <span className="text-xs text-[var(--muted)] ml-2">
-                      ({hh.memberCount})
-                    </span>
-                    {hh.address ? (
-                      <p className="text-xs text-[var(--muted)]">{hh.address}</p>
-                    ) : null}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      disabled={pending}
-                      onClick={() =>
-                        startTransition(() => householdRsvpAction(projectId, hh.id, "yes"))
-                      }
-                    >
-                      {t.guests.confirmAllHousehold}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={pending}
-                      onClick={() =>
-                        startTransition(() => householdRsvpAction(projectId, hh.id, "no"))
-                      }
-                    >
-                      {t.guests.declineAllHousehold}
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                  {t.guests.confirmAllHousehold}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={pending}
+                  onClick={() =>
+                    startTransition(() => householdRsvpAction(projectId, hh.id, "no"))
+                  }
+                >
+                  {t.guests.declineAllHousehold}
+                </Button>
+              </div>
             </div>
-          </details>
-        </Card>
-      ) : null}
+          ))}
+        </div>
+      </Sheet>
     </div>
   );
 }

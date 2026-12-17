@@ -70,11 +70,7 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await expect(page).toHaveURL(/\/p\/[0-9a-f-]+$/);
   await expect(page.getByRole("heading", { name: "Sam & Robin" })).toBeVisible();
   const projectUrl = page.url();
-
-  // Verify contextual (i) InfoPopover opens cleanly on Dashboard
-  await page.getByRole("button", { name: "Geplant, Gebucht & Bezahlt" }).click();
-  await expect(page.getByText(/Geplant summiert alle favorisierten/)).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(page.getByText("Budget & Kosten")).toBeVisible();
 
   // 4. Guest list first: add Bride & Groom side guests, test side breakdown & cross-group drag-and-drop
   await page.click('a:has-text("Gäste")');
@@ -145,11 +141,10 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
     await page.screenshot({ path: guestsShot, fullPage: true });
   }
 
-  // 5. Navigate to Costs -> Location-centric hub -> always calculates from Guest List (2 expected, 1 confirmed)
+  // 5. Navigate to Costs -> Location-centric hub
   await page.click('a:has-text("Kosten")');
   await expect(page).toHaveURL(/\/costs$/);
-  await expect(page.getByTestId("hc-mode-expected")).toContainText("Erwartet (2)");
-  await expect(page.getByTestId("hc-mode-confirmed")).toContainText("Nur Zugesagt (1)");
+  await expect(page.getByTestId("costs-tab-expenses")).toBeVisible();
 
   // Location 1: Schloss Seeblick
   await page.locator('button:has-text("Location hinzufügen")').first().click();
@@ -205,17 +200,30 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await expect(page.getByRole("main").getByText("Longdrinks ab 21 Uhr")).toBeVisible();
   await expect(page.getByRole("main").getByText(/Erwachsener: 2 × 17,50/)).toBeVisible();
 
-  // Test 1-click live RSVP calculation toggle: "Nur Zugesagt (1)" vs "Erwartet (2)"!
-  await page.getByTestId("hc-mode-confirmed").click();
+  // Test live RSVP calculation mode switch via Project Settings ("Nur Zugesagt" vs "Erwartet")
+  await page.goto(`${projectUrl}/settings`);
+  await page.selectOption('select[name="headcountMode"]', "confirmed_only");
+  await page.locator('form button[type="submit"]:has-text("Speichern")').first().click();
+  await page.waitForTimeout(300);
+  await page.goto(firstOfferUrl);
   await expect(page.getByText("Pro Gast (1 Pers.)")).toBeVisible();
-  await expect(page.getByText(/1 Erwachsener — Live-Gäste \(Nur Zugesagt\)/)).toBeVisible();
   await expect(page.getByRole("main").getByText(/Erwachsener: 1 × 8,50/)).toBeVisible();
-  await expect(page.getByRole("main").getByText(/Erwachsener: 1 × 17,50/)).toBeVisible();
 
-  // Switch back to all Expected guests (Confirmed + Pending = 2)
-  await page.getByTestId("hc-mode-expected").click();
+  await page.goto(`${projectUrl}/settings`);
+  await page.selectOption('select[name="headcountMode"]', "guest_list");
+  await page.locator('form button[type="submit"]:has-text("Speichern")').first().click();
+  await page.waitForTimeout(300);
+  await page.goto(firstOfferUrl);
   await expect(page.getByText("Pro Gast (2 Pers.)")).toBeVisible();
   await expect(page.getByRole("main").getByText(/Erwachsener: 2 × 8,50/)).toBeVisible();
+
+  // Test per-cost-item Paid Status + Payer Popover right on an item row!
+  await page.locator('[data-testid^="item-paid-pill-"]').first().click();
+  await page.locator('[data-testid^="item-pay-"][data-testid$="-bride"]').first().click();
+  await expect(page.locator('[data-testid^="item-paid-pill-"]').first()).toContainText("Sam");
+  await page.locator('[data-testid^="item-paid-pill-"]').first().click();
+  await page.locator('[data-testid^="item-pay-"][data-testid$="-open"]').first().click();
+  await expect(page.locator('[data-testid^="item-paid-pill-"]').first()).toContainText("Offen");
 
   // Add included (€0) sound system via quick preset
   await page.click('button:has-text("Position hinzufügen")');
@@ -362,17 +370,31 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await expect(page.getByText("2 Erwachsene × 50,00 €")).toBeVisible();
   await expect(page.getByTestId("costs-tab-contributions")).toContainText("−1.600");
 
-  // Switch live headcount mode to "Nur Zugesagt (1)" -> per-guest gift estimate drops from 100 € to 50 €!
-  await page.getByTestId("hc-mode-confirmed").click();
+  // Switch live headcount mode in Settings to "Nur Zugesagt" -> per-guest gift estimate drops from 100 € to 50 €!
+  await page.goto(`${projectUrl}/settings`);
+  await page.selectOption('select[name="headcountMode"]', "confirmed_only");
+  await page.click('form button[type="submit"]:has-text("Speichern")');
+  await page.waitForLoadState("networkidle");
+  await page.goto(`${projectUrl}/costs?tab=contributions`);
   await expect(page.getByText("1 Erwachsene × 50,00 €")).toBeVisible();
   await expect(page.getByTestId("costs-tab-contributions")).toContainText("−1.550");
-  await page.getByTestId("hc-mode-expected").click();
+  await page.goto(`${projectUrl}/settings`);
+  await page.selectOption('select[name="headcountMode"]', "guest_list");
+  await page.click('form button[type="submit"]:has-text("Speichern")');
+  await page.waitForLoadState("networkidle");
+  await page.goto(`${projectUrl}/costs?tab=contributions`);
   await expect(page.getByText("2 Erwachsene × 50,00 €")).toBeVisible();
 
-  // 6d. Payments & Settlement Hub: mark active offer paid by Sam ("bride") and check Robin owes half
+  // 6d. Payments & Settlement Hub: mark active offer cost items paid by Sam ("bride") and check Robin owes half
   await page.getByTestId("costs-tab-payments").click();
   await expect(page.getByTestId("settlement-headline")).toContainText("Alles ausgeglichen");
-  await page.locator('[data-testid^="quick-pay-"][data-testid$="-bride"]').first().click();
+  const bridePayBtns = page.locator('[data-testid^="pay-cost_item-"][data-testid$="-bride"]');
+  const itemCount = await bridePayBtns.count();
+  expect(itemCount).toBeGreaterThan(0);
+  for (let i = 0; i < itemCount; i++) {
+    await bridePayBtns.first().click();
+    await expect(bridePayBtns).toHaveCount(itemCount - i - 1);
+  }
   await expect(page.getByTestId("settlement-headline")).toContainText("Robin schuldet Sam");
   await expect(page.getByTestId("paid-by-bride-total")).toContainText("3.782 €");
 
@@ -467,14 +489,14 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
 
   // 8. Language switch check on Dashboard
   await page.goto(projectUrl);
-  await expect(page.getByText("Letzte Änderungen")).toBeVisible();
+  await expect(page.getByText("Anstehende Aufgaben")).toBeVisible();
   const dashShot = shotPath("dashboard-desktop.png");
   if (dashShot) await page.screenshot({ path: dashShot, fullPage: true });
 
   await page.getByRole("button", { name: "en", exact: true }).first().click();
-  await expect(page.getByText("Recent Changes")).toBeVisible();
+  await expect(page.getByText("Upcoming Tasks")).toBeVisible();
   await page.getByRole("button", { name: "de", exact: true }).first().click();
-  await expect(page.getByText("Letzte Änderungen")).toBeVisible();
+  await expect(page.getByText("Anstehende Aufgaben")).toBeVisible();
 
   // 9. Multi-device mobile viewport verification (iPhone SE, iPhone mini, iPhone 16, Pixel/Galaxy)
   const mobileFormats = [
@@ -504,9 +526,9 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
       await assertMobileViewportClean(page, device.width, `${device.name}:${route.label}`);
     }
 
-    // Verify (i) popover stays strictly within viewport bounds on narrow mobile screens
-    await page.goto(locCatUrl);
-    await page.getByRole("button", { name: 'Was macht „Für Budget auswählen“?' }).first().click();
+    // Verify per-item Paid popover stays strictly within viewport bounds on narrow mobile screens
+    await page.goto(firstOfferUrl);
+    await page.locator('[data-testid^="item-paid-pill-"]').first().click();
     const popBox = await page.locator(".popover-content").first().boundingBox();
     expect(popBox).not.toBeNull();
     if (popBox) {

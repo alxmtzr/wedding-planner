@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { AlertOctagon, Sliders } from "lucide-react";
 import { updateProjectAction } from "@/app/actions";
-import { Button, Card, Input, SectionHeader } from "@/components/ui";
+import { Button, Card, Input, SectionHeader, Select } from "@/components/ui";
 import { getServerI18n } from "@/i18n/server";
 import { getDb } from "@/server/db/client";
 import { requireUser } from "@/server/session";
@@ -71,7 +71,7 @@ export default async function ProjectSettingsPage({
                 defaultValue={project.partner2}
               />
             </div>
-            <div className="grid sm:grid-cols-3 gap-3">
+            <div className="grid sm:grid-cols-2 gap-3">
               <Input
                 name="weddingDate"
                 type="date"
@@ -83,6 +83,8 @@ export default async function ProjectSettingsPage({
                 label={t.projects.venueCity}
                 defaultValue={project.venueCity}
               />
+            </div>
+            <div className="grid sm:grid-cols-2 gap-3">
               <Input
                 name="totalBudget"
                 inputMode="decimal"
@@ -91,6 +93,14 @@ export default async function ProjectSettingsPage({
                   project.totalBudgetCents !== null ? String(project.totalBudgetCents / 100) : ""
                 }
               />
+              <Select
+                name="headcountMode"
+                label={t.costs.headcountBarLabel}
+                defaultValue={project.headcountMode}
+              >
+                <option value="guest_list">{t.dashboard.modeGuestList}</option>
+                <option value="confirmed_only">{t.dashboard.modeConfirmedOnly}</option>
+              </Select>
             </div>
             <Button type="submit" size="sm">
               {t.common.save}

@@ -325,6 +325,9 @@ export interface CostItemInput {
   isEnabled?: boolean;
   isExternal?: boolean;
   vendorOrigin?: string;
+  isPaid?: boolean;
+  paidBy?: Payer;
+  paidAt?: string | null;
 }
 
 export function createCostItem(db: Db, actor: Actor, input: CostItemInput): string {
@@ -353,6 +356,9 @@ export function createCostItem(db: Db, actor: Actor, input: CostItemInput): stri
         isEnabled: input.isOptional ? (input.isEnabled ?? true) : true,
         isExternal: input.isExternal ?? false,
         vendorOrigin: (input.vendorOrigin ?? "").trim(),
+        isPaid: input.isPaid ?? false,
+        paidBy: input.paidBy ?? "shared",
+        paidAt: input.isPaid ? (input.paidAt ?? new Date().toISOString().slice(0, 10)) : null,
         sortOrder: existing.length,
         createdBy: actor.id,
         updatedBy: actor.id,
@@ -408,6 +414,13 @@ export function updateCostItem(
   if (patch.isEnabled !== undefined) values.isEnabled = patch.isEnabled;
   if (patch.isExternal !== undefined) values.isExternal = patch.isExternal;
   if (patch.vendorOrigin !== undefined) values.vendorOrigin = patch.vendorOrigin.trim();
+  if (patch.isPaid !== undefined) {
+    values.isPaid = patch.isPaid;
+    values.paidAt = patch.isPaid
+      ? (patch.paidAt ?? row.paidAt ?? new Date().toISOString().slice(0, 10))
+      : null;
+  }
+  if (patch.paidBy !== undefined) values.paidBy = patch.paidBy;
 
   db.transaction((tx) => {
     tx.update(costItems).set(values).where(eq(costItems.id, itemId)).run();

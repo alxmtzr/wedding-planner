@@ -15,7 +15,6 @@ import {
 } from "@/app/actions";
 import { CategoryIcon, ICON_KEYS } from "@/components/category-icon";
 import { ComboSelect } from "@/components/combo-select";
-import { InfoPopover } from "@/components/info-popover";
 import { Sheet } from "@/components/sheet";
 import { Button, Card, Input, Select } from "@/components/ui";
 import { formatMoney } from "@/domain/money";
@@ -459,10 +458,6 @@ export function SettingsListsClient({
             <h2 className="text-base font-semibold tracking-tight truncate">
               {t.settings.categoriesSection}
             </h2>
-            <InfoPopover
-              title={t.help.costsArchitectureTitle}
-              text={t.help.costsArchitecture}
-            />
           </div>
           <AddCategorySettingsSheet projectId={projectId} t={t} />
         </div>
@@ -511,10 +506,6 @@ export function SettingsListsClient({
             <h2 className="text-base font-semibold tracking-tight truncate">
               {t.settings.guestGroupsSection}
             </h2>
-            <InfoPopover
-              title={t.help.guestGroupVsHouseholdTitle}
-              text={t.help.guestGroup}
-            />
           </div>
           <AddGuestGroupSheet projectId={projectId} t={t} />
         </div>
