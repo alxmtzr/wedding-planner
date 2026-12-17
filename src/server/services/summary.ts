@@ -15,6 +15,7 @@ import {
   type OfferExportInput,
 } from "@/domain/offer-export";
 import { upcomingPayments, upcomingTasks } from "@/domain/schedule";
+import { computeSettlement, type SettlementSummary } from "@/domain/settlement";
 import type { Headcount } from "@/domain/types";
 import {
   buildVenuePackage,
@@ -50,6 +51,7 @@ export interface ProjectSnapshot {
   offers: ComputedOffer[];
   contributions: ReturnType<typeof listContributions>;
   budget: BudgetSummary;
+  settlement: SettlementSummary;
   guestSummary: GuestSummary;
   countdownDays: number | null;
   upcomingTasks: ReturnType<typeof upcomingTasks<ReturnType<typeof listTasks>[number]>>;
@@ -154,6 +156,14 @@ export function getProjectSnapshot(
     }),
   );
 
+  const settlement = computeSettlement(
+    allPayments.map((p) => ({
+      amountCents: p.amountCents,
+      paidBy: p.paidBy,
+      paidAt: p.paidAt,
+    })),
+  );
+
   const vendorByOfferId = new Map(rawOffers.map((o) => [o.id, o.vendorName]));
   const duePayments = upcomingPayments(allPayments, today, 45).map((p) => ({
     ...p,
@@ -171,6 +181,7 @@ export function getProjectSnapshot(
     offers: computedOffers,
     contributions: allContributions,
     budget,
+    settlement,
     guestSummary: summarizeGuests(guests),
     countdownDays: project.weddingDate ? daysBetween(today, project.weddingDate) : null,
     upcomingTasks: upcomingTasks(allTasks, project.weddingDate, today).slice(0, 8),

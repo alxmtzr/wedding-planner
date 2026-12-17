@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import crypto from "node:crypto";
-import type { CostItemType, OfferStatus } from "@/domain/types";
+import type { CostItemType, OfferStatus, Payer } from "@/domain/types";
 import { recordAudit, type Actor } from "../audit";
 import type { Db } from "../db/client";
 import { categories, costItems, offers, payments, type Contact } from "../db/schema";
@@ -463,6 +463,7 @@ export interface PaymentInput {
   offerId: string;
   label: string;
   amountCents: number;
+  paidBy?: Payer;
   dueDate?: string | null;
   paidAt?: string | null;
 }
@@ -475,6 +476,8 @@ export function createPayment(db: Db, actor: Actor, input: PaymentInput): string
   }
   const label = input.label.trim();
   if (!label) throw new Error("Payment label is required");
+  const paidBy: Payer =
+    input.paidBy === "bride" || input.paidBy === "groom" ? input.paidBy : "shared";
   const id = crypto.randomUUID();
   db.transaction((tx) => {
     tx.insert(payments)
@@ -483,6 +486,7 @@ export function createPayment(db: Db, actor: Actor, input: PaymentInput): string
         offerId: offer.id,
         label,
         amountCents: Math.round(input.amountCents),
+        paidBy,
         dueDate: input.dueDate || null,
         paidAt: input.paidAt || null,
         createdBy: actor.id,
@@ -506,13 +510,23 @@ export function togglePaymentPaid(
   actor: Actor,
   paymentId: string,
   paidDate: string | null,
+  paidBy?: Payer,
 ): void {
   const row = db.select().from(payments).where(eq(payments.id, paymentId)).get();
   if (!row) throw new Error("Payment not found");
   const offer = getOffer(db, row.offerId)!;
+  const nextPaidBy =
+    paidBy === "bride" || paidBy === "groom" || paidBy === "shared"
+      ? paidBy
+      : row.paidBy;
   db.transaction((tx) => {
     tx.update(payments)
-      .set({ paidAt: paidDate, updatedAt: new Date().toISOString(), updatedBy: actor.id })
+      .set({
+        paidAt: paidDate,
+        paidBy: nextPaidBy,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actor.id,
+      })
       .where(eq(payments.id, paymentId))
       .run();
     recordAudit(tx, {
@@ -522,6 +536,35 @@ export function togglePaymentPaid(
       entityId: paymentId,
       action: "update",
       summary: `${offer.vendorName}: ${row.label} (${paidDate ? "paid" : "open"})`,
+    });
+  });
+}
+
+export function updatePaymentPayer(
+  db: Db,
+  actor: Actor,
+  paymentId: string,
+  paidBy: Payer,
+): void {
+  const row = db.select().from(payments).where(eq(payments.id, paymentId)).get();
+  if (!row) throw new Error("Payment not found");
+  const offer = getOffer(db, row.offerId)!;
+  db.transaction((tx) => {
+    tx.update(payments)
+      .set({
+        paidBy,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actor.id,
+      })
+      .where(eq(payments.id, paymentId))
+      .run();
+    recordAudit(tx, {
+      projectId: offer.projectId,
+      userId: actor.id,
+      entity: "payment",
+      entityId: paymentId,
+      action: "update",
+      summary: `${offer.vendorName}: ${row.label}`,
     });
   });
 }

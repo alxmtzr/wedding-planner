@@ -369,6 +369,17 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await page.getByTestId("hc-mode-expected").click();
   await expect(page.getByText("2 Erwachsene × 50,00 €")).toBeVisible();
 
+  // 6d. Payments & Settlement Hub: mark active offer paid by Sam ("bride") and check Robin owes half
+  await page.getByTestId("costs-tab-payments").click();
+  await expect(page.getByTestId("settlement-headline")).toContainText("Alles ausgeglichen");
+  await page.locator('[data-testid^="quick-pay-"][data-testid$="-bride"]').first().click();
+  await expect(page.getByTestId("settlement-headline")).toContainText("Robin schuldet Sam");
+  await expect(page.getByTestId("paid-by-bride-total")).toContainText("3.782 €");
+
+  // Dashboard shows the settlement summary link
+  await page.goto(projectUrl);
+  await expect(page.getByText(/Ausgleich: Robin → Sam/)).toBeVisible();
+
   // 7. Tasks: reorder via drag handle & tick off a task
   await page.click('a:has-text("Aufgaben")');
   await expect(page).toHaveURL(/\/tasks$/);

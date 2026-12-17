@@ -33,8 +33,10 @@ export default async function ProjectDashboardPage({
   if (!snap) notFound();
 
   const { locale, t } = await getServerI18n();
-  const { project, budget, guestSummary } = snap;
+  const { project, budget, guestSummary, settlement } = snap;
   const couple = [project.partner1, project.partner2].filter(Boolean).join(" & ");
+  const brideLabel = project.partner1.trim() || t.costs.payers.bride;
+  const groomLabel = project.partner2.trim() || t.costs.payers.groom;
 
   const hasContributions = budget.contributionsCents > 0;
   const effectivePlanned = hasContributions
@@ -319,13 +321,27 @@ export default async function ProjectDashboardPage({
         </Card>
 
         <Card className="p-5 space-y-3.5">
-          <div className="inline-flex items-center gap-2.5">
-            <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
-              <CreditCard className="h-3.5 w-3.5" />
-            </span>
-            <h2 className="text-sm font-semibold tracking-tight">
-              {t.dashboard.upcomingPayments}
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2.5">
+              <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
+                <CreditCard className="h-3.5 w-3.5" />
+              </span>
+              <h2 className="text-sm font-semibold tracking-tight">
+                {t.dashboard.upcomingPayments}
+              </h2>
+            </div>
+            {settlement.debtor && settlement.creditor && settlement.settlementCents > 0 ? (
+              <Link
+                href={`/p/${id}/costs?tab=payments`}
+                className="text-xs font-medium text-[var(--accent)] hover:underline truncate"
+              >
+                {tr(t.dashboard.settlementBadge, {
+                  debtor: settlement.debtor === "bride" ? brideLabel : groomLabel,
+                  creditor: settlement.creditor === "bride" ? brideLabel : groomLabel,
+                  amount: formatMoney(settlement.settlementCents, locale, false),
+                })}
+              </Link>
+            ) : null}
           </div>
 
           {snap.upcomingPayments.length === 0 ? (

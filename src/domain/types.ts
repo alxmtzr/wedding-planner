@@ -12,6 +12,7 @@ export type Rsvp = "yes" | "no" | "pending";
 export type Meal = "unknown" | "regular" | "vegetarian" | "vegan";
 export type Side = "bride" | "groom" | "both";
 export type Circle = "family" | "friends" | "colleagues" | "other";
+export type Payer = "bride" | "groom" | "shared";
 
 /**
  * Guest-list headcount modes:

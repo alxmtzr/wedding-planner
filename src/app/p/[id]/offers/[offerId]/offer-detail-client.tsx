@@ -27,6 +27,7 @@ import {
   togglePaymentPaidAction,
   updateCostItemAction,
   updateOfferAction,
+  updatePaymentPayerAction,
 } from "@/app/actions";
 import { ComboSelect } from "@/components/combo-select";
 import { InfoPopover } from "@/components/info-popover";
@@ -41,7 +42,7 @@ import {
 } from "@/domain/headcount";
 import { formatMoney, parseMoney } from "@/domain/money";
 import { computeOffer } from "@/domain/offer";
-import type { AgeGroup, CostItem, CostItemType, Headcount, OfferStatus } from "@/domain/types";
+import type { AgeGroup, CostItem, CostItemType, Headcount, OfferStatus, Payer } from "@/domain/types";
 import { tr, type Dictionary, type Locale } from "@/i18n";
 import type { Contact } from "@/server/db/schema";
 
@@ -1145,6 +1146,8 @@ export function OfferItemsAndPaymentsClient({
   linkedExternalOffers = [],
   missingComparisonCategories = [],
   payments,
+  brideLabel = "Braut",
+  groomLabel = "Bräutigam",
   categories,
   ageGroups,
   headcount,
@@ -1169,9 +1172,12 @@ export function OfferItemsAndPaymentsClient({
     id: string;
     label: string;
     amountCents: number;
+    paidBy: Payer;
     dueDate: string | null;
     paidAt: string | null;
   }[];
+  brideLabel?: string;
+  groomLabel?: string;
   categories: CategoryOption[];
   ageGroups: AgeGroup[];
   headcount: Headcount;
@@ -1182,6 +1188,8 @@ export function OfferItemsAndPaymentsClient({
   const [pending, startTransition] = useTransition();
   const [payOpen, setPayOpen] = useState(false);
   const [paySessionKey, setPaySessionKey] = useState(0);
+  const payerName = (payer: Payer): string =>
+    payer === "bride" ? brideLabel : payer === "groom" ? groomLabel : t.costs.payers.shared;
 
   const catName = new Map(categories.map((c) => [c.id, c.name]));
 
@@ -1650,6 +1658,11 @@ export function OfferItemsAndPaymentsClient({
                     />
                     <Input name="dueDate" type="date" label={t.costs.dueDate} />
                   </div>
+                  <Select name="paidBy" label={t.costs.paidByLabel} defaultValue="shared">
+                    <option value="shared">{t.costs.payers.shared}</option>
+                    <option value="bride">{brideLabel}</option>
+                    <option value="groom">{groomLabel}</option>
+                  </Select>
                   <label className="flex items-center gap-2.5 text-sm cursor-pointer">
                     <input type="checkbox" name="paidNow" />
                     <span>{t.costs.markPaid}</span>
@@ -1703,7 +1716,35 @@ export function OfferItemsAndPaymentsClient({
                           : p.dueDate ?? "—"}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0 ml-auto">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0 ml-auto">
+                      {p.paidAt ? (
+                        <div className="inline-flex rounded-full bg-[var(--glass-pill)] border border-[var(--glass-border)] p-0.5 text-[11px] font-medium">
+                          {(["bride", "groom", "shared"] as Payer[]).map((payer) => {
+                            const active = p.paidBy === payer;
+                            return (
+                              <button
+                                key={payer}
+                                type="button"
+                                disabled={pending}
+                                onClick={() => {
+                                  if (!active) {
+                                    startTransition(() =>
+                                      updatePaymentPayerAction(projectId, p.id, payer),
+                                    );
+                                  }
+                                }}
+                                className={`pressable px-2 py-0.5 rounded-full cursor-pointer transition-all ${
+                                  active
+                                    ? "bg-[var(--surface-solid)] text-[var(--foreground)] shadow-xs font-semibold"
+                                    : "text-[var(--muted)] hover:text-[var(--foreground)]"
+                                }`}
+                              >
+                                {payerName(payer)}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : null}
                       <span className="text-sm font-semibold tabular">
                         {formatMoney(p.amountCents, locale)}
                       </span>

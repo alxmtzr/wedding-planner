@@ -6,6 +6,7 @@ import type {
   HeadcountMode,
   Meal,
   OfferStatus,
+  Payer,
   Rsvp,
   Side,
 } from "@/domain/types";
@@ -158,6 +159,7 @@ export const payments = sqliteTable(
       .references(() => offers.id, { onDelete: "cascade" }),
     label: text("label").notNull(),
     amountCents: integer("amount_cents").notNull(),
+    paidBy: text("paid_by").$type<Payer>().notNull().default("shared"),
     dueDate: text("due_date"),
     paidAt: text("paid_at"),
     ...timestamps,

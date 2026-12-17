@@ -1,0 +1,371 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, CreditCard, Scale } from "lucide-react";
+import { useTransition } from "react";
+import {
+  deletePaymentAction,
+  quickPayOfferAction,
+  togglePaymentPaidAction,
+  updatePaymentPayerAction,
+} from "@/app/actions";
+import { SwipeToDelete } from "@/components/swipe-to-delete";
+import { Badge, Card } from "@/components/ui";
+import { formatMoney } from "@/domain/money";
+import type { SettlementSummary } from "@/domain/settlement";
+import type { Payer } from "@/domain/types";
+import { tr, type Dictionary, type Locale } from "@/i18n";
+
+export interface PaymentHubRow {
+  id: string;
+  offerId: string;
+  vendorName: string;
+  categoryName: string;
+  label: string;
+  amountCents: number;
+  paidBy: Payer;
+  dueDate: string | null;
+  paidAt: string | null;
+}
+
+export interface UnpaidOfferBalanceView {
+  offerId: string;
+  vendorName: string;
+  categoryName: string;
+  isBooked: boolean;
+  totalCents: number;
+  paidCents: number;
+  remainingCents: number;
+}
+
+const PAYER_ORDER: readonly Payer[] = ["bride", "groom", "shared"];
+
+export function PaymentsClient({
+  projectId,
+  brideLabel,
+  groomLabel,
+  settlement,
+  openCents,
+  payments,
+  unpaidOffers,
+  locale,
+  t,
+}: {
+  projectId: string;
+  brideLabel: string;
+  groomLabel: string;
+  settlement: SettlementSummary;
+  openCents: number;
+  payments: PaymentHubRow[];
+  unpaidOffers: UnpaidOfferBalanceView[];
+  locale: Locale;
+  t: Dictionary;
+}) {
+  const [pending, startTransition] = useTransition();
+
+  const payerName = (payer: Payer): string => {
+    if (payer === "bride") return brideLabel;
+    if (payer === "groom") return groomLabel;
+    return t.costs.payers.shared;
+  };
+
+  const unpaidScheduled = payments.filter((p) => !p.paidAt);
+  const paidRows = payments.filter((p) => Boolean(p.paidAt));
+
+  const settlementHeadline =
+    settlement.debtor && settlement.creditor && settlement.settlementCents > 0
+      ? tr(t.costs.settlementOwes, {
+          debtor: payerName(settlement.debtor),
+          creditor: payerName(settlement.creditor),
+          amount: formatMoney(settlement.settlementCents, locale),
+        })
+      : t.costs.settlementBalanced;
+
+  return (
+    <section className="space-y-5 min-w-0">
+      <div className="min-w-0">
+        <h2 className="text-base font-semibold tracking-tight inline-flex items-center gap-2">
+          <Scale className="h-4 w-4 text-[var(--accent)] shrink-0" />
+          <span>{t.costs.paymentsHubTitle}</span>
+        </h2>
+        <p className="text-xs text-[var(--muted)] mt-0.5 leading-relaxed">
+          {t.costs.paymentsHubSubtitle}
+        </p>
+      </div>
+
+      {/* Settlement Summary Hero Card */}
+      <Card
+        data-testid="settlement-summary-card"
+        className="p-4 sm:p-5 space-y-4"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <p className="text-xs font-medium text-[var(--muted)]">
+              {t.costs.settlementHint}
+            </p>
+            <p
+              data-testid="settlement-headline"
+              className={`text-xl sm:text-2xl font-semibold tracking-tight tabular ${
+                settlement.settlementCents === 0 ? "text-[var(--ok)]" : ""
+              }`}
+            >
+              {settlement.settlementCents === 0 ? (
+                <span className="inline-flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 shrink-0" />
+                  <span>{settlementHeadline}</span>
+                </span>
+              ) : (
+                settlementHeadline
+              )}
+            </p>
+          </div>
+
+          <Badge tone={openCents > 0 ? "warn" : "ok"} className="shrink-0">
+            {t.dashboard.open}: {formatMoney(openCents, locale, false)}
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 pt-3 hairline-t">
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[var(--muted)] truncate">
+              {brideLabel}
+            </p>
+            <p
+              data-testid="paid-by-bride-total"
+              className="text-sm sm:text-base font-semibold tabular mt-0.5 truncate"
+            >
+              {formatMoney(settlement.bridePaidCents, locale, false)}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[var(--muted)] truncate">
+              {groomLabel}
+            </p>
+            <p
+              data-testid="paid-by-groom-total"
+              className="text-sm sm:text-base font-semibold tabular mt-0.5 truncate"
+            >
+              {formatMoney(settlement.groomPaidCents, locale, false)}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[var(--muted)] truncate">
+              {t.costs.payers.shared}
+            </p>
+            <p
+              data-testid="paid-by-shared-total"
+              className="text-sm sm:text-base font-semibold tabular mt-0.5 truncate"
+            >
+              {formatMoney(settlement.sharedPaidCents, locale, false)}
+            </p>
+          </div>
+        </div>
+      </Card>
+
+      {/* Still to pay: unpaid scheduled payments + open active/booked offer balances */}
+      <div className="space-y-2.5">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)] px-1">
+          {t.costs.stillToPayTitle}
+        </h3>
+
+        {unpaidScheduled.length === 0 && unpaidOffers.length === 0 ? (
+          <Card className="p-6 text-center text-xs text-[var(--muted)]">
+            {t.costs.stillToPayEmpty}
+          </Card>
+        ) : (
+          <Card className="overflow-hidden divide-y divide-[var(--separator)]">
+            {unpaidScheduled.map((pm) => (
+              <SwipeToDelete
+                key={pm.id}
+                deleteLabel={t.common.delete}
+                ariaLabel={`${t.common.delete} ${pm.label}`}
+                disabled={pending}
+                onDelete={() =>
+                  startTransition(() => deletePaymentAction(projectId, pm.id))
+                }
+              >
+                <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+                  <div className="min-w-0 flex-1 basis-48">
+                    <Link
+                      href={`/p/${projectId}/offers/${pm.offerId}`}
+                      className="text-sm font-medium hover:text-[var(--accent)] transition-colors inline-flex items-center gap-1 min-w-0"
+                    >
+                      <span className="truncate">
+                        {pm.vendorName}: {pm.label}
+                      </span>
+                      <ArrowRight className="h-3 w-3 shrink-0 opacity-65" />
+                    </Link>
+                    <p className="text-xs text-[var(--muted)] mt-0.5">
+                      {pm.categoryName}
+                      {pm.dueDate ? ` · ${pm.dueDate}` : ""}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 ml-auto">
+                    <span className="text-sm font-semibold tabular">
+                      {formatMoney(pm.amountCents, locale)}
+                    </span>
+                    <div className="inline-flex rounded-full bg-[var(--glass-pill)] border border-[var(--glass-border)] p-0.5 text-[11px] font-medium">
+                      {PAYER_ORDER.map((payer) => (
+                        <button
+                          key={payer}
+                          type="button"
+                          disabled={pending}
+                          onClick={() =>
+                            startTransition(() =>
+                              togglePaymentPaidAction(projectId, pm.id, true, payer),
+                            )
+                          }
+                          className="pressable px-2.5 py-1 rounded-full hover:bg-[var(--surface-solid)] hover:shadow-xs cursor-pointer transition-all"
+                          title={`${t.costs.markPaid} (${payerName(payer)})`}
+                        >
+                          {payerName(payer)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </SwipeToDelete>
+            ))}
+
+            {unpaidOffers.map((uo) => (
+              <div
+                key={uo.offerId}
+                data-testid={`unpaid-offer-${uo.offerId}`}
+                className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 min-w-0"
+              >
+                <div className="min-w-0 flex-1 basis-48">
+                  <Link
+                    href={`/p/${projectId}/offers/${uo.offerId}`}
+                    className="text-sm font-medium hover:text-[var(--accent)] transition-colors inline-flex items-center gap-1 min-w-0"
+                  >
+                    <span className="truncate">{uo.vendorName}</span>
+                    <ArrowRight className="h-3 w-3 shrink-0 opacity-65" />
+                  </Link>
+                  <p className="text-xs text-[var(--muted)] mt-0.5">
+                    {uo.categoryName} · {t.costs.remainingOfferBalance}
+                    {uo.paidCents > 0
+                      ? ` (${t.dashboard.paid}: ${formatMoney(uo.paidCents, locale, false)})`
+                      : ""}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 ml-auto">
+                  <span className="text-sm font-semibold tabular">
+                    {formatMoney(uo.remainingCents, locale)}
+                  </span>
+                  <div
+                    role="group"
+                    aria-label={`${t.costs.markBalancePaid} ${uo.vendorName}`}
+                    className="inline-flex rounded-full bg-[var(--glass-pill)] border border-[var(--glass-border)] p-0.5 text-[11px] font-medium"
+                  >
+                    {PAYER_ORDER.map((payer) => (
+                      <button
+                        key={payer}
+                        type="button"
+                        data-testid={`quick-pay-${uo.offerId}-${payer}`}
+                        disabled={pending}
+                        onClick={() =>
+                          startTransition(() =>
+                            quickPayOfferAction(
+                              projectId,
+                              uo.offerId,
+                              t.costs.finalBalanceLabel,
+                              uo.remainingCents,
+                              payer,
+                            ),
+                          )
+                        }
+                        className="pressable px-2.5 py-1 rounded-full hover:bg-[var(--ok)] hover:text-white cursor-pointer transition-all"
+                        title={`${t.costs.markBalancePaid} (${payerName(payer)})`}
+                      >
+                        {payerName(payer)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </Card>
+        )}
+      </div>
+
+      {/* Paid history with 1-tap payer switcher & SwipeToDelete */}
+      <div className="space-y-2.5">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)] px-1 inline-flex items-center gap-1.5">
+          <CreditCard className="h-3.5 w-3.5" />
+          <span>
+            {t.costs.paidHistoryTitle} ({paidRows.length})
+          </span>
+        </h3>
+
+        {paidRows.length === 0 ? (
+          <Card className="p-6 text-center text-xs text-[var(--muted)]">
+            {t.costs.paidHistoryEmpty}
+          </Card>
+        ) : (
+          <Card className="overflow-hidden divide-y divide-[var(--separator)]">
+            {paidRows.map((pm) => (
+              <SwipeToDelete
+                key={pm.id}
+                deleteLabel={t.common.delete}
+                ariaLabel={`${t.common.delete} ${pm.label}`}
+                disabled={pending}
+                onDelete={() =>
+                  startTransition(() => deletePaymentAction(projectId, pm.id))
+                }
+              >
+                <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 min-w-0 hover:bg-[var(--surface-subtle)]/45 transition-colors">
+                  <div className="min-w-0 flex-1 basis-48">
+                    <Link
+                      href={`/p/${projectId}/offers/${pm.offerId}`}
+                      className="text-sm font-medium hover:text-[var(--accent)] transition-colors block truncate"
+                    >
+                      {pm.vendorName}: {pm.label}
+                    </Link>
+                    <p className="text-xs text-[var(--muted)] mt-0.5">
+                      {pm.categoryName} · {tr(t.costs.paidOn, { date: pm.paidAt ?? "" })}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 ml-auto">
+                    <div className="inline-flex rounded-full bg-[var(--glass-pill)] border border-[var(--glass-border)] p-0.5 text-[11px] font-medium">
+                      {PAYER_ORDER.map((payer) => {
+                        const active = pm.paidBy === payer;
+                        return (
+                          <button
+                            key={payer}
+                            type="button"
+                            disabled={pending}
+                            onClick={() => {
+                              if (!active) {
+                                startTransition(() =>
+                                  updatePaymentPayerAction(projectId, pm.id, payer),
+                                );
+                              }
+                            }}
+                            className={`pressable px-2.5 py-1 rounded-full cursor-pointer transition-all ${
+                              active
+                                ? "bg-[var(--surface-solid)] text-[var(--foreground)] shadow-xs font-semibold"
+                                : "text-[var(--muted)] hover:text-[var(--foreground)]"
+                            }`}
+                          >
+                            {payerName(payer)}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <span className="text-sm font-semibold tabular text-[var(--ok)]">
+                      {formatMoney(pm.amountCents, locale)}
+                    </span>
+                  </div>
+                </div>
+              </SwipeToDelete>
+            ))}
+          </Card>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -23,8 +23,13 @@ import {
 } from "./[categoryId]/category-offers-client";
 import { ContributionsClient } from "./contributions-client";
 import { CostsCategoriesClient, type CategoryRowView } from "./costs-categories-client";
-import { CostsTabsClient } from "./costs-tabs-client";
+import { CostsTabsClient, type CostsTabKey } from "./costs-tabs-client";
 import { NewCategorySheet } from "./new-category-sheet";
+import {
+  PaymentsClient,
+  type PaymentHubRow,
+  type UnpaidOfferBalanceView,
+} from "./payments-client";
 
 export const dynamic = "force-dynamic";
 
@@ -179,6 +184,56 @@ export default async function CostsOverviewPage({
       ? Math.max(0, Math.min(100, Math.round((effectivePlanned / snap.budget.totalBudgetCents) * 100)))
       : null;
 
+  const initialTab: CostsTabKey =
+    tab === "contributions"
+      ? "contributions"
+      : tab === "payments"
+        ? "payments"
+        : "expenses";
+
+  const brideLabel = snap.project.partner1.trim() || t.costs.payers.bride;
+  const groomLabel = snap.project.partner2.trim() || t.costs.payers.groom;
+
+  const paymentRows: PaymentHubRow[] = snap.offers.flatMap((co) => {
+    const catName = catNameById.get(co.offer.categoryId) ?? "";
+    return co.payments.map((p) => ({
+      id: p.id,
+      offerId: co.offer.id,
+      vendorName: co.offer.vendorName,
+      categoryName: catName,
+      label: p.label,
+      amountCents: p.amountCents,
+      paidBy: p.paidBy,
+      dueDate: p.dueDate,
+      paidAt: p.paidAt,
+    }));
+  });
+
+  const unpaidOffers: UnpaidOfferBalanceView[] = snap.offers
+    .filter((co) => isActiveOffer(co.offer))
+    .map((co) => {
+      const offerPaidCents = co.payments
+        .filter((p) => Boolean(p.paidAt))
+        .reduce((acc, p) => acc + p.amountCents, 0);
+      const scheduledUnpaidCents = co.payments
+        .filter((p) => !p.paidAt)
+        .reduce((acc, p) => acc + p.amountCents, 0);
+      const remainingCents = Math.max(
+        0,
+        co.totals.totalCents - offerPaidCents - scheduledUnpaidCents,
+      );
+      return {
+        offerId: co.offer.id,
+        vendorName: co.offer.vendorName,
+        categoryName: catNameById.get(co.offer.categoryId) ?? "",
+        isBooked: co.offer.status === "booked",
+        totalCents: co.totals.totalCents,
+        paidCents: offerPaidCents,
+        remainingCents,
+      };
+    })
+    .filter((u) => u.remainingCents > 0);
+
   return (
     <div className="space-y-6 min-w-0">
       <SectionHeader
@@ -279,7 +334,8 @@ export default async function CostsOverviewPage({
       ) : null}
 
       <CostsTabsClient
-        initialTab={tab === "contributions" ? "contributions" : "expenses"}
+        initialTab={initialTab}
+        openCents={snap.budget.openCents}
         contributionsTotalCents={snap.budget.contributionsCents}
         locale={locale}
         t={t}
@@ -348,6 +404,19 @@ export default async function CostsOverviewPage({
               />
             </section>
           </div>
+        }
+        paymentsView={
+          <PaymentsClient
+            projectId={id}
+            brideLabel={brideLabel}
+            groomLabel={groomLabel}
+            settlement={snap.settlement}
+            openCents={snap.budget.openCents}
+            payments={paymentRows}
+            unpaidOffers={unpaidOffers}
+            locale={locale}
+            t={t}
+          />
         }
         contributionsView={
           <ContributionsClient
