@@ -54,7 +54,6 @@ import {
   reorderGuestsAction,
   updateGuestAction,
 } from "@/app/actions";
-import { InfoPopover } from "@/components/info-popover";
 import { ComboSelect } from "@/components/combo-select";
 import { Sheet } from "@/components/sheet";
 import { SwipeToDelete } from "@/components/swipe-to-delete";
@@ -194,12 +193,6 @@ function GuestFormSheet({
           <ComboSelect
             name="groupName"
             label={t.guests.groupLabel}
-            labelExtra={
-              <InfoPopover
-                title={t.help.guestGroupVsHouseholdTitle}
-                text={t.help.guestGroup}
-              />
-            }
             options={groupSuggestions.map((g) => ({ value: g, label: g }))}
             defaultValue={existing?.groupName ?? defaultGroupName ?? ""}
             emptyLabel={t.pickers.noGroup}
@@ -210,12 +203,6 @@ function GuestFormSheet({
           <ComboSelect
             name="householdName"
             label={t.guests.household}
-            labelExtra={
-              <InfoPopover
-                title={t.help.guestGroupVsHouseholdTitle}
-                text={t.help.guestGroup}
-              />
-            }
             options={households.map((h) => ({ value: h.name, label: h.name }))}
             defaultValue={existing?.householdName ?? ""}
             emptyLabel={t.pickers.noHousehold}
@@ -370,12 +357,7 @@ function GuestFormSheet({
               <span>{t.common.delete}</span>
             </button>
           ) : null}
-          <div className="flex gap-2">
-            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit">{t.common.save}</Button>
-          </div>
+          <Button type="submit">{t.common.save}</Button>
         </div>
       </form>
     </Sheet>

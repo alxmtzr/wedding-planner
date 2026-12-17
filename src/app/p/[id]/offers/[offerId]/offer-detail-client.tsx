@@ -32,7 +32,6 @@ import {
   updatePaymentPayerAction,
 } from "@/app/actions";
 import { ComboSelect } from "@/components/combo-select";
-import { InfoPopover } from "@/components/info-popover";
 import { Sheet } from "@/components/sheet";
 import { SortableList } from "@/components/sortable-list";
 import { SwipeToDelete } from "@/components/swipe-to-delete";
@@ -489,10 +488,6 @@ function CostItemFormBody({
   const draftAmountResult =
     previewOffer.items.find((r) => r.itemId === draftId)?.amountCents ?? 0;
 
-  const categoryInfo = (
-    <InfoPopover title={t.help.itemCategoryTitle} text={t.help.itemCategory} />
-  );
-
   return (
     <form
       action={async (fd) => {
@@ -583,7 +578,6 @@ function CostItemFormBody({
             />
             <span className="truncate">{t.costs.includedToggle}</span>
           </label>
-          <InfoPopover title={t.help.includedToggleTitle} text={t.help.includedToggle} />
         </div>
       ) : null}
 
@@ -594,7 +588,6 @@ function CostItemFormBody({
           <Select
             name="categoryId"
             label={t.costs.itemCategory}
-            labelExtra={categoryInfo}
             value={selectedCategoryId}
             onChange={(e) => setSelectedCategoryId(e.target.value)}
           >
@@ -629,7 +622,6 @@ function CostItemFormBody({
           <Select
             name="categoryId"
             label={t.costs.itemCategory}
-            labelExtra={categoryInfo}
             value={selectedCategoryId}
             onChange={(e) => setSelectedCategoryId(e.target.value)}
           >
@@ -740,9 +732,8 @@ function CostItemFormBody({
             required
           />
           <div>
-            <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)] mb-1.5">
+            <div className="text-xs font-medium text-[var(--muted)] mb-1.5">
               <span>{t.costs.percentBase}</span>
-              <InfoPopover title={t.help.percentBaseTitle} text={t.help.percentBase} />
             </div>
             <div className="flex flex-wrap gap-2 max-h-28 overflow-y-auto">
               {categories.map((c) => (
@@ -802,9 +793,8 @@ function CostItemFormBody({
                 required
               />
               <div>
-                <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)] mb-1.5">
+                <div className="text-xs font-medium text-[var(--muted)] mb-1.5">
                   <span>{t.costs.percentBase}</span>
-                  <InfoPopover title={t.help.percentBaseTitle} text={t.help.percentBase} />
                 </div>
                 <div className="flex flex-wrap gap-2 max-h-28 overflow-y-auto">
                   {categories.map((c) => (
@@ -876,11 +866,8 @@ function CostItemFormBody({
           </span>
         </div>
 
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {t.common.cancel}
-          </Button>
-          <Button type="submit">{t.common.save}</Button>
+        <div className="flex justify-end">
+          <Button type="submit" className="w-full sm:w-auto">{t.common.save}</Button>
         </div>
       </div>
     </form>
@@ -994,6 +981,7 @@ function EditOfferFormBody({
   const [useOverride, setUseOverride] = useState(Boolean(offer.headcountOverride));
   const [scopeSpecific, setScopeSpecific] = useState(offer.venueOfferIds.length > 0);
   const [selectedVenues, setSelectedVenues] = useState<string[]>(offer.venueOfferIds);
+  const [more, setMore] = useState(false);
 
   const toggleVenue = (vid: string, checked: boolean) => {
     setSelectedVenues((prev) =>
@@ -1106,98 +1094,98 @@ function EditOfferFormBody({
       ) : null}
 
       <div className="flex items-center justify-between gap-2 rounded-2xl glass-inset px-3.5 py-2.5">
-        <label className="flex items-center gap-2.5 text-sm cursor-pointer min-w-0">
+        <label className="flex items-center justify-between gap-3 w-full text-sm cursor-pointer min-w-0">
+          <span className="truncate">{t.costs.selectForBudget}</span>
           <input
             type="checkbox"
             name="isSelected"
             defaultChecked={offer.isSelected}
-            className="shrink-0"
+            className="ios-switch shrink-0"
           />
-          <span className="truncate">{t.costs.selectForBudget}</span>
         </label>
-        <InfoPopover
-          title={t.help.selectForBudgetTitle}
-          text={t.help.selectForBudget}
-        />
       </div>
 
-      <div className="rounded-2xl glass-inset p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <label className="flex items-center gap-2 text-xs font-medium cursor-pointer min-w-0">
+      <button
+        type="button"
+        onClick={() => setMore((m) => !m)}
+        className="pressable text-xs font-medium text-[var(--accent)] inline-flex items-center gap-1 cursor-pointer"
+      >
+        <span>{more ? t.common.lessDetails : t.common.moreDetails}</span>
+      </button>
+
+      <div className={more ? "space-y-4 animate-expand" : "hidden"}>
+        <div className="rounded-2xl glass-inset p-3.5 space-y-2.5">
+          <label className="flex items-center justify-between gap-2 text-xs font-medium cursor-pointer min-w-0">
+            <span className="break-words">{t.costs.headcountOverride}</span>
             <input
               type="checkbox"
               name="useHeadcountOverride"
               checked={useOverride}
               onChange={(e) => setUseOverride(e.target.checked)}
-              className="shrink-0"
+              className="ios-switch shrink-0"
             />
-            <span className="break-words">{t.costs.headcountOverride}</span>
           </label>
-          <InfoPopover
-            title={t.help.headcountOverrideTitle}
-            text={t.help.headcountOverride}
+          {!useOverride ? (
+            <p className="text-[11px] text-[var(--muted)]">
+              {tr(t.costs.useProjectHeadcount, { count: projectHeadcountTotal })}
+            </p>
+          ) : (
+            <div className="animate-expand grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {ageGroups.map((ag) => (
+                <Input
+                  key={ag.id}
+                  name={`hc_${ag.id}`}
+                  type="number"
+                  min={0}
+                  label={ag.name}
+                  defaultValue={
+                    offer.headcountOverride?.[ag.id] ?? projectHeadcount[ag.id] ?? 0
+                  }
+                  className="bg-[var(--surface-solid)]"
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-3">
+          <Textarea
+            name="pros"
+            rows={2}
+            label={t.costs.pros}
+            defaultValue={offer.pros.join("\n")}
+          />
+          <Textarea
+            name="cons"
+            rows={2}
+            label={t.costs.cons}
+            defaultValue={offer.cons.join("\n")}
           />
         </div>
-        {!useOverride ? (
-          <p className="text-[11px] text-[var(--muted)]">
-            {tr(t.costs.useProjectHeadcount, { count: projectHeadcountTotal })}
-          </p>
-        ) : (
-          <div className="animate-expand grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {ageGroups.map((ag) => (
-              <Input
-                key={ag.id}
-                name={`hc_${ag.id}`}
-                type="number"
-                min={0}
-                label={ag.name}
-                defaultValue={
-                  offer.headcountOverride?.[ag.id] ?? projectHeadcount[ag.id] ?? 0
-                }
-                className="bg-[var(--surface-solid)]"
-              />
-            ))}
-          </div>
-        )}
-      </div>
 
-      <div className="grid sm:grid-cols-2 gap-3">
-        <Textarea
-          name="pros"
-          rows={2}
-          label={t.costs.pros}
-          defaultValue={offer.pros.join("\n")}
-        />
-        <Textarea
-          name="cons"
-          rows={2}
-          label={t.costs.cons}
-          defaultValue={offer.cons.join("\n")}
-        />
+        <div className="grid sm:grid-cols-2 gap-3">
+          <Input
+            name="contactName"
+            label={t.costs.contactName}
+            defaultValue={offer.contact.name}
+          />
+          <Input name="phone" label={t.costs.phone} defaultValue={offer.contact.phone} />
+        </div>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <Input
+            name="email"
+            type="email"
+            label={t.costs.email}
+            defaultValue={offer.contact.email}
+          />
+          <Input
+            name="website"
+            label={t.costs.website}
+            defaultValue={offer.contact.website}
+          />
+        </div>
+        <Textarea name="notes" rows={2} label={t.common.notes} defaultValue={offer.notes} />
       </div>
-
-      <div className="grid sm:grid-cols-2 gap-3">
-        <Input
-          name="contactName"
-          label={t.costs.contactName}
-          defaultValue={offer.contact.name}
-        />
-        <Input name="phone" label={t.costs.phone} defaultValue={offer.contact.phone} />
-      </div>
-      <div className="grid sm:grid-cols-2 gap-3">
-        <Input
-          name="email"
-          type="email"
-          label={t.costs.email}
-          defaultValue={offer.contact.email}
-        />
-        <Input
-          name="website"
-          label={t.costs.website}
-          defaultValue={offer.contact.website}
-        />
-      </div>
-      <Textarea name="notes" rows={2} label={t.common.notes} defaultValue={offer.notes} />
 
       <div className="flex items-center justify-between pt-2 hairline-t">
         <button
@@ -1212,12 +1200,7 @@ function EditOfferFormBody({
           <Trash2 className="h-3.5 w-3.5" />
           <span>{t.common.delete}</span>
         </button>
-        <div className="flex gap-2">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {t.common.cancel}
-          </Button>
-          <Button type="submit">{t.common.save}</Button>
-        </div>
+        <Button type="submit">{t.common.save}</Button>
       </div>
     </form>
   );
@@ -1347,27 +1330,47 @@ export function OfferItemsAndPaymentsClient({
         >
           <div className="flex items-start gap-2 min-w-0 flex-1 basis-52">
             {handle}
-            <div className="min-w-0 space-y-1 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-sm font-medium break-words">{item.label}</span>
-                {item.categoryId !== offer.categoryId ? (
-                  <Badge>{catName.get(item.categoryId) ?? ""}</Badge>
-                ) : null}
-                {item.isExternal ? (
-                  <Badge tone="warn">
-                    {item.vendorOrigin
-                      ? `${t.costs.externalBadge} · ${item.vendorOrigin}`
-                      : t.costs.externalBadge}
-                  </Badge>
-                ) : null}
-                {item.isOptional ? (
-                  <Badge tone="accent">{t.common.optional}</Badge>
-                ) : null}
-              </div>
-              <p className="text-xs text-[var(--muted)] tabular break-words">
-                {describeCostItemFormula(item, ageGroups, headcount, locale, t)}
-              </p>
-            </div>
+            <CostItemFormSheet
+              projectId={projectId}
+              offerId={offer.id}
+              defaultCategoryId={offer.categoryId}
+              isVenueOffer={isVenueOffer}
+              categories={categories}
+              ageGroups={ageGroups}
+              headcount={headcount}
+              allItems={orderedItems}
+              locale={locale}
+              existing={item}
+              t={t}
+              trigger={
+                <button
+                  type="button"
+                  className="text-left min-w-0 space-y-1 flex-1 cursor-pointer group"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-medium break-words group-hover:text-[var(--accent)] transition-colors">
+                      {item.label}
+                    </span>
+                    {item.categoryId !== offer.categoryId ? (
+                      <Badge>{catName.get(item.categoryId) ?? ""}</Badge>
+                    ) : null}
+                    {item.isExternal ? (
+                      <Badge tone="warn">
+                        {item.vendorOrigin
+                          ? `${t.costs.externalBadge} · ${item.vendorOrigin}`
+                          : t.costs.externalBadge}
+                      </Badge>
+                    ) : null}
+                    {item.isOptional ? (
+                      <Badge tone="accent">{t.common.optional}</Badge>
+                    ) : null}
+                  </div>
+                  <p className="text-xs text-[var(--muted)] tabular break-words">
+                    {describeCostItemFormula(item, ageGroups, headcount, locale, t)}
+                  </p>
+                </button>
+              }
+            />
           </div>
 
           <div className="flex items-center gap-2 shrink-0 ml-auto">
@@ -1411,29 +1414,6 @@ export function OfferItemsAndPaymentsClient({
                 {formatMoney(res.amountCents, locale)}
               </span>
             )}
-
-            <CostItemFormSheet
-              projectId={projectId}
-              offerId={offer.id}
-              defaultCategoryId={offer.categoryId}
-              isVenueOffer={isVenueOffer}
-              categories={categories}
-              ageGroups={ageGroups}
-              headcount={headcount}
-              allItems={orderedItems}
-              locale={locale}
-              existing={item}
-              t={t}
-              trigger={
-                <button
-                  type="button"
-                  aria-label={t.common.edit}
-                  className="pressable p-1.5 rounded-full text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-subtle)] cursor-pointer"
-                >
-                  <Edit3 className="h-3.5 w-3.5" />
-                </button>
-              }
-            />
           </div>
         </div>
       </SwipeToDelete>

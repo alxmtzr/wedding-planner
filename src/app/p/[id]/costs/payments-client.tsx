@@ -174,6 +174,7 @@ export function PaymentsClient({
       </Card>
 
       {/* Still to pay: unpaid scheduled payments + unpaid active cost items + open offer balances */}
+      {(unpaidItems.length > 0 || unpaidOffers.length > 0 || paidRows.length === 0) ? (
       <div className="space-y-2.5">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)] px-1">
           {t.costs.stillToPayTitle}
@@ -306,6 +307,7 @@ export function PaymentsClient({
           </Card>
         )}
       </div>
+      ) : null}
 
       {/* Paid history with 1-tap payer switcher */}
       <div className="space-y-2.5">

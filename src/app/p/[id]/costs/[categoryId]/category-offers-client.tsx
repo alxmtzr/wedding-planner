@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { createOfferAction, selectOfferAction } from "@/app/actions";
-import { OfferExportMenu } from "@/components/offer-export-menu";
 import { Sheet } from "@/components/sheet";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
@@ -90,7 +89,6 @@ export function NewOfferSheet({
         venues={venues}
         defaultVenueIds={defaultVenueIds}
         t={t}
-        onClose={() => setOpen(false)}
       />
     </Sheet>
   );
@@ -103,7 +101,6 @@ function NewOfferFormBody({
   venues,
   defaultVenueIds,
   t,
-  onClose,
 }: {
   projectId: string;
   categoryId: string;
@@ -111,7 +108,6 @@ function NewOfferFormBody({
   venues: VenueOption[];
   defaultVenueIds: string[];
   t: Dictionary;
-  onClose: () => void;
 }) {
   const [more, setMore] = useState(false);
   const [scopeSpecific, setScopeSpecific] = useState(defaultVenueIds.length > 0);
@@ -260,11 +256,8 @@ function NewOfferFormBody({
         </div>
       ) : null}
 
-      <div className="flex justify-end gap-2 pt-2">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          {t.common.cancel}
-        </Button>
-        <Button type="submit">{t.common.create}</Button>
+      <div className="flex justify-end pt-2">
+        <Button type="submit" className="w-full sm:w-auto">{t.common.create}</Button>
       </div>
     </form>
   );
@@ -404,7 +397,7 @@ export function CategoryOffersClient({
                     ) : null}
                   </div>
 
-                  <div className="pt-1 space-y-0.5">
+                  <Link href={`/p/${projectId}/offers/${o.id}`} className="block pt-1 space-y-0.5">
                     <p className="text-[26px] leading-tight font-semibold tracking-[-0.024em] tabular">
                       {formatMoney(o.totalCents, locale)}
                     </p>
@@ -416,7 +409,7 @@ export function CategoryOffersClient({
                         ? `${o.perGuestCents !== null ? " · " : ""}${tr(t.costs.externalPart, { amount: formatMoney(o.externalTotalCents ?? 0, locale) })}`
                         : null}
                     </p>
-                  </div>
+                  </Link>
 
                   {o.overCapacity && o.capacity ? (
                     <p className="text-xs text-[var(--warn)] inline-flex items-center gap-1">
@@ -432,25 +425,15 @@ export function CategoryOffersClient({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-3 hairline-t">
-                  <div className="inline-flex items-center gap-2">
-                    <Link
-                      href={`/p/${projectId}/offers/${o.id}`}
-                      className="pressable group text-xs font-semibold text-[var(--accent)] inline-flex items-center gap-1 hover:underline"
-                    >
-                      <span>
-                        {t.costs.itemsTitle} ({o.itemCount})
-                      </span>
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
-                    </Link>
-                    <OfferExportMenu
-                      projectId={projectId}
-                      offerId={o.id}
-                      exportTxt={o.exportTxt}
-                      exportTxtDetailed={o.exportTxtDetailed}
-                      compact
-                      t={t}
-                    />
-                  </div>
+                  <Link
+                    href={`/p/${projectId}/offers/${o.id}`}
+                    className="pressable group text-xs font-medium text-[var(--muted)] hover:text-[var(--accent)] inline-flex items-center gap-1"
+                  >
+                    <span>
+                      {t.costs.itemsTitle} ({o.itemCount})
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </Link>
                   {o.status !== "rejected" ? (
                     <Button
                       type="button"

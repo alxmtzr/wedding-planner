@@ -251,12 +251,7 @@ function ContributionFormSheet({
               <span>{t.common.delete}</span>
             </button>
           ) : null}
-          <div className="flex gap-2">
-            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit">{t.common.save}</Button>
-          </div>
+          <Button type="submit">{t.common.save}</Button>
         </div>
       </form>
     </Sheet>
@@ -287,15 +282,10 @@ export function ContributionsClient({
   return (
     <section className="space-y-4 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold tracking-tight inline-flex items-center gap-2">
-            <Gift className="h-4 w-4 text-[var(--ok)] shrink-0" />
-            <span>{t.costs.contributionsTab}</span>
-          </h2>
-          <p className="text-xs text-[var(--muted)] mt-0.5 leading-relaxed">
-            {t.costs.contributionsSubtitle}
-          </p>
-        </div>
+        <h2 className="text-base font-semibold tracking-tight inline-flex items-center gap-2">
+          <Gift className="h-4 w-4 text-[var(--ok)] shrink-0" />
+          <span>{t.costs.contributionsTab}</span>
+        </h2>
 
         <ContributionFormSheet
           projectId={projectId}

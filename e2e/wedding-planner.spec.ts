@@ -480,6 +480,7 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
 
   // Verify iOS Grouped List Settings opens Edit Sheet on category tap
   await page.goto(`${projectUrl}/settings`);
+  await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: /Fotografie/ }).click();
   await expect(page.locator(".sheet-content")).toBeVisible();
   await page.fill('input[name="budget"]', "3200");

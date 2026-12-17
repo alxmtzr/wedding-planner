@@ -11,7 +11,7 @@ import {
   updateTaskAction,
 } from "@/app/actions";
 import { ComboSelect } from "@/components/combo-select";
-import { InfoPopover } from "@/components/info-popover";
+import { SegmentedControl } from "@/components/segmented-control";
 import { Sheet } from "@/components/sheet";
 import { SortableList } from "@/components/sortable-list";
 import { SwipeToDelete } from "@/components/swipe-to-delete";
@@ -91,12 +91,6 @@ function TaskFormSheet({
           <ComboSelect
             name="relativeOffsetDays"
             label={t.pickers.offsetLabel}
-            labelExtra={
-              <InfoPopover
-                title={t.help.relativeTaskDueTitle}
-                text={t.help.relativeTaskDue}
-              />
-            }
             options={Object.entries(t.pickers.offsets).map(([value, label]) => ({
               value,
               label,
@@ -154,12 +148,7 @@ function TaskFormSheet({
               <span>{t.common.delete}</span>
             </button>
           ) : null}
-          <div className="flex gap-2">
-            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
-              {t.common.cancel}
-            </Button>
-            <Button type="submit">{t.common.save}</Button>
-          </div>
+          <Button type="submit">{t.common.save}</Button>
         </div>
       </form>
     </Sheet>
@@ -322,29 +311,27 @@ export function TasksClient({
     doneExpanded || statusFilter === "done" || search.trim() !== "" || counts.open === 0;
 
   return (
-    <div className="space-y-5 min-w-0">
-      {/* Progress bar */}
-      <Card className="p-4 flex items-center gap-4 min-w-0">
-        <div className="flex-1 min-w-0 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-medium">
-            <span className="text-[var(--muted)]">
-              {counts.done} / {localTasks.length}
-            </span>
-            <span className="tabular font-semibold text-[var(--accent)]">{donePct}%</span>
-          </div>
-          <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
-            <div
-              className="h-full rounded-full bg-[var(--accent)] transition-all duration-500"
-              style={{ width: `${donePct}%` }}
-            />
-          </div>
+    <div className="space-y-4 min-w-0">
+      {/* Slim 1-line progress bar */}
+      <div className="space-y-1.5 px-0.5">
+        <div className="flex items-center justify-between text-xs font-medium">
+          <span className="text-[var(--muted)] tabular">
+            {counts.done} / {localTasks.length}
+          </span>
+          <span className="tabular font-semibold text-[var(--accent)]">{donePct}%</span>
         </div>
-      </Card>
+        <div className="h-1.5 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
+          <div
+            className="h-full rounded-full bg-[var(--accent)] transition-all duration-500"
+            style={{ width: `${donePct}%` }}
+          />
+        </div>
+      </div>
 
-      {/* Compact search + status/assignee filter toolbar */}
+      {/* Compact search + assignee + sliding segmented filter */}
       <div className="space-y-2.5 min-w-0">
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
-          <div className="relative flex-1 min-w-44">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="relative flex-1 min-w-0">
             <Search className="h-4 w-4 text-[var(--muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
@@ -352,7 +339,7 @@ export function TasksClient({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t.common.search}
-              className="w-full h-10 pl-9 pr-8 rounded-full glass-input text-base sm:text-sm focus:outline-none"
+              className="w-full h-9 pl-9 pr-8 rounded-full glass-input text-base sm:text-sm focus:outline-none"
             />
             {search ? (
               <button
@@ -371,7 +358,7 @@ export function TasksClient({
               aria-label={t.tasks.assignee}
               value={assigneeFilter}
               onChange={(e) => setAssigneeFilter(e.target.value)}
-              className="h-10 px-3.5 rounded-full glass-input text-base sm:text-xs font-medium text-[var(--foreground)] focus:outline-none max-w-full shrink-0"
+              className="h-9 px-3 rounded-full glass-input text-base sm:text-xs font-medium text-[var(--foreground)] focus:outline-none max-w-36 shrink-0 truncate"
             >
               <option value="">{t.tasks.filterAllAssignees}</option>
               {users.map((u) => (
@@ -384,33 +371,26 @@ export function TasksClient({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {filterPills.map((pill) => {
-            const active = statusFilter === pill.key;
-            return (
-              <button
-                key={pill.key}
-                type="button"
-                onClick={() => setStatusFilter(pill.key)}
-                className={`pressable px-3 py-1 rounded-full text-xs font-medium cursor-pointer inline-flex items-center gap-1.5 transition-all duration-200 ${
-                  active
-                    ? "btn-primary-glass text-white"
-                    : pill.warn
-                      ? "btn-secondary-glass text-[var(--danger)]"
-                      : "btn-secondary-glass text-[var(--muted)] hover:text-[var(--foreground)]"
-                }`}
-              >
-                <span>{pill.label}</span>
-                <span className="tabular opacity-80">{pill.count}</span>
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <SegmentedControl
+            value={statusFilter}
+            onChange={(next) => setStatusFilter(next as StatusFilter)}
+            options={filterPills.map((pill) => ({
+              key: pill.key,
+              label: (
+                <span className={pill.warn && statusFilter !== pill.key ? "text-[var(--danger)]" : ""}>
+                  {pill.label}{" "}
+                  <span className="tabular opacity-70">{pill.count}</span>
+                </span>
+              ),
+            }))}
+          />
 
           {hasActiveFilter ? (
             <button
               type="button"
               onClick={resetFilters}
-              className="text-xs font-medium text-[var(--accent)] hover:underline px-2 py-1 cursor-pointer"
+              className="text-xs font-medium text-[var(--accent)] hover:underline px-2 py-1 cursor-pointer shrink-0"
             >
               {t.tasks.resetFilters}
             </button>
