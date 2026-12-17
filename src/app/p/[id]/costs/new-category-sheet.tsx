@@ -36,7 +36,7 @@ export function NewCategorySheet({
         }}
         className="space-y-4"
       >
-        <Input name="name" label={t.costs.categoryName} required autoFocus />
+        <Input name="name" label={t.costs.categoryName} required />
         <Input name="budget" inputMode="decimal" label={t.costs.categoryBudget} />
         <Select name="icon" label={t.pickers.iconLabel} defaultValue="tag">
           {ICON_KEYS.map((key) => (

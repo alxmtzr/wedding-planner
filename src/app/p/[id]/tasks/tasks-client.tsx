@@ -79,7 +79,6 @@ function TaskFormSheet({
           placeholder={t.tasks.taskPlaceholder}
           defaultValue={existing?.title ?? ""}
           required
-          autoFocus
         />
         <div className="grid sm:grid-cols-2 gap-3">
           <Input

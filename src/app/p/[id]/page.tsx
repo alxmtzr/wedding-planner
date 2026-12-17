@@ -71,21 +71,19 @@ export default async function ProjectDashboardPage({
         }
       />
 
-      {/* Top Bento KPI Cards */}
-      <div className="stagger-children grid gap-4 md:grid-cols-3">
+      {/* Top Bento KPI Cards — Trade Republic-inspired clean hierarchy */}
+      <div className="stagger-children grid gap-3.5 md:grid-cols-3">
         {/* Countdown Card */}
         <Link href={`/p/${id}/settings`} className="block min-w-0">
           <Card interactive className="p-5 h-full flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between text-xs font-medium text-[var(--muted)]">
               <span>{t.dashboard.countdownTitle}</span>
-              <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
-                <Calendar className="h-3.5 w-3.5" />
-              </span>
+              <Calendar className="h-3.5 w-3.5 opacity-60 shrink-0" />
             </div>
             <div>
               {snap.countdownDays !== null ? (
                 <>
-                  <p className="text-[42px] leading-none font-semibold tracking-[-0.03em] tabular">
+                  <p className="text-[40px] leading-none font-semibold tracking-[-0.032em] tabular">
                     {Math.max(0, snap.countdownDays)}
                   </p>
                   <p className="text-xs text-[var(--muted)] mt-1.5">
@@ -100,7 +98,7 @@ export default async function ProjectDashboardPage({
             </div>
             {project.venueCity ? (
               <p className="text-xs text-[var(--muted)] inline-flex items-center gap-1.5 truncate">
-                <MapPin className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                <MapPin className="h-3.5 w-3.5 opacity-60 shrink-0" />
                 <span className="truncate">{project.venueCity}</span>
               </p>
             ) : (
@@ -188,12 +186,10 @@ export default async function ProjectDashboardPage({
         {/* Guests Summary Card */}
         <Card interactive className="p-5 h-full flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between text-xs font-medium text-[var(--muted)]">
-            <Link href={`/p/${id}/guests`} className="truncate hover:text-[var(--accent)]">
+            <Link href={`/p/${id}/guests`} className="truncate hover:text-[var(--foreground)]">
               {t.dashboard.guestsTitle}
             </Link>
-            <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
-              <Users className="h-3.5 w-3.5" />
-            </span>
+            <Users className="h-3.5 w-3.5 opacity-60 shrink-0" />
           </div>
           <Link href={`/p/${id}/guests`} className="block space-y-3">
             <div>

@@ -158,7 +158,6 @@ function ContributionFormSheet({
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           required
-          autoFocus
         />
 
         <Input

@@ -13,7 +13,7 @@ import {
 import { useState, useTransition } from "react";
 import { createOfferAction, selectOfferAction } from "@/app/actions";
 import { Sheet } from "@/components/sheet";
-import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
+import { Button, Card, Input, Select, Textarea } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
 import { formatMoney } from "@/domain/money";
 import type { OfferStatus } from "@/domain/types";
@@ -130,7 +130,6 @@ function NewOfferFormBody({
         label={t.costs.vendorName}
         placeholder={t.costs.vendorPlaceholder}
         required
-        autoFocus
       />
       <div className="grid grid-cols-2 gap-3">
         <Select name="status" label={t.costs.status} defaultValue="quoted">
@@ -164,7 +163,7 @@ function NewOfferFormBody({
               }}
               className={`pressable px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
                 !scopeSpecific
-                  ? "btn-primary-glass text-white"
+                  ? "btn-primary-glass"
                   : "btn-secondary-glass text-[var(--foreground)]"
               }`}
             >
@@ -180,7 +179,7 @@ function NewOfferFormBody({
               }}
               className={`pressable px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
                 scopeSpecific
-                  ? "btn-primary-glass text-white"
+                  ? "btn-primary-glass"
                   : "btn-secondary-glass text-[var(--foreground)]"
               }`}
             >
@@ -336,48 +335,50 @@ export function CategoryOffersClient({
                 key={o.id}
                 interactive
                 className={`p-5 sm:p-6 flex flex-col justify-between gap-4 ${
-                  active
-                    ? "ring-2 ring-[var(--accent)] shadow-[0_12px_32px_-10px_var(--accent-ring)]"
-                    : ""
+                  active ? "border-[var(--foreground)]/30" : ""
                 }`}
               >
-                <div className="space-y-2.5 min-w-0">
+                <div className="space-y-2 min-w-0">
                   <div className="flex items-start justify-between gap-2 min-w-0">
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/p/${projectId}/offers/${o.id}`}
-                        className="text-lg font-semibold tracking-tight hover:text-[var(--accent)] transition-colors block truncate"
+                        className="text-lg font-semibold tracking-tight hover:opacity-75 transition-opacity block truncate"
                       >
                         {o.vendorName}
                       </Link>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                        <Badge
-                          tone={
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-[var(--muted)]">
+                        <span
+                          className={
                             o.status === "booked"
-                              ? "ok"
+                              ? "text-[var(--ok)] font-medium"
                               : o.status === "rejected"
-                                ? "danger"
-                                : "neutral"
+                                ? "text-[var(--danger)] font-medium"
+                                : ""
                           }
                         >
                           {t.costs.statuses[o.status]}
-                        </Badge>
-                        {active ? <Badge tone="accent">{t.costs.selectedBadge}</Badge> : null}
-                        {!isVenueCategory && o.venueScopeNames ? (
-                          o.venueScopeNames.length > 0 ? (
-                            <Badge tone="warn">
-                              {tr(t.costs.venueScopeBadge, {
-                                venues: o.venueScopeNames.join(", "),
-                              })}
-                            </Badge>
-                          ) : (
-                            <Badge>{t.costs.venueScopeGeneralBadge}</Badge>
-                          )
-                        ) : null}
+                        </span>
                         {o.rating ? (
-                          <span className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--warn)]">
-                            <Star className="h-3.5 w-3.5 fill-current" />
+                          <span className="inline-flex items-center gap-0.5 tabular">
+                            · <Star className="h-3 w-3 fill-[var(--warn)] text-[var(--warn)]" />{" "}
                             {o.rating}
+                          </span>
+                        ) : null}
+                        {active ? (
+                          <span className="inline-flex items-center gap-1 text-[var(--ok)] font-medium">
+                            · <span className="h-1.5 w-1.5 rounded-full bg-[var(--ok)]" />
+                            {t.costs.selectedBadge}
+                          </span>
+                        ) : null}
+                        {!isVenueCategory && o.venueScopeNames ? (
+                          <span>
+                            ·{" "}
+                            {o.venueScopeNames.length > 0
+                              ? tr(t.costs.venueScopeBadge, {
+                                  venues: o.venueScopeNames.join(", "),
+                                })
+                              : t.costs.venueScopeGeneralBadge}
                           </span>
                         ) : null}
                       </div>

@@ -34,7 +34,6 @@ export function NewProjectSheet({
           label={t.projects.projectName}
           placeholder={t.projects.projectNamePlaceholder}
           required
-          autoFocus
         />
         <div className="grid grid-cols-2 gap-3">
           <Input name="partner1" label={t.projects.partner1} />

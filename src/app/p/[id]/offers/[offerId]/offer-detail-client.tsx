@@ -522,7 +522,6 @@ function CostItemFormBody({
         value={label}
         onChange={(e) => setLabel(e.target.value)}
         required
-        autoFocus
       />
 
       {isVenueOffer ? (
@@ -687,7 +686,7 @@ function CostItemFormBody({
                   onClick={() => selectPerPersonMode(opt.key)}
                   className={`pressable px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
                     active
-                      ? "btn-primary-glass text-white"
+                      ? "btn-primary-glass"
                       : "btn-secondary-glass text-[var(--foreground)]"
                   }`}
                 >
@@ -1047,7 +1046,7 @@ function EditOfferFormBody({
               }}
               className={`pressable px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
                 !scopeSpecific
-                  ? "btn-primary-glass text-white"
+                  ? "btn-primary-glass"
                   : "btn-secondary-glass text-[var(--foreground)]"
               }`}
             >
@@ -1063,7 +1062,7 @@ function EditOfferFormBody({
               }}
               className={`pressable px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
                 scopeSpecific
-                  ? "btn-primary-glass text-white"
+                  ? "btn-primary-glass"
                   : "btn-secondary-glass text-[var(--foreground)]"
               }`}
             >

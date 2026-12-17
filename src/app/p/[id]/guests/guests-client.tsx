@@ -180,7 +180,6 @@ function GuestFormSheet({
             label={t.guests.firstName}
             defaultValue={existing?.firstName ?? ""}
             required
-            autoFocus
           />
           <Input
             name="lastName"
@@ -410,7 +409,6 @@ function RenameGroupSheet({
           value={nextName}
           onChange={(e) => setNextName(e.target.value)}
           placeholder={t.guests.groupPlaceholder}
-          autoFocus
         />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
@@ -1231,7 +1229,7 @@ export function GuestsClient({
               onClick={() => setSideFilter((prev) => (prev === "bride" ? "" : "bride"))}
               className={`pressable px-2.5 py-0.5 rounded-full text-[11px] font-medium tabular cursor-pointer transition-colors ${
                 sideFilter === "bride"
-                  ? "btn-primary-glass text-white"
+                  ? "btn-primary-glass"
                   : "btn-secondary-glass text-[var(--foreground)]"
               }`}
             >
@@ -1243,7 +1241,7 @@ export function GuestsClient({
               onClick={() => setSideFilter((prev) => (prev === "groom" ? "" : "groom"))}
               className={`pressable px-2.5 py-0.5 rounded-full text-[11px] font-medium tabular cursor-pointer transition-colors ${
                 sideFilter === "groom"
-                  ? "btn-primary-glass text-white"
+                  ? "btn-primary-glass"
                   : "btn-secondary-glass text-[var(--foreground)]"
               }`}
             >
@@ -1256,7 +1254,7 @@ export function GuestsClient({
                 onClick={() => setSideFilter((prev) => (prev === "both" ? "" : "both"))}
                 className={`pressable px-2.5 py-0.5 rounded-full text-[11px] font-medium tabular cursor-pointer transition-colors ${
                   sideFilter === "both"
-                    ? "btn-primary-glass text-white"
+                    ? "btn-primary-glass"
                     : "btn-secondary-glass text-[var(--muted)]"
                 }`}
               >

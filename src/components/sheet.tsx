@@ -59,6 +59,7 @@ export function Sheet({
       <Dialog.Portal>
         <Dialog.Overlay className="sheet-overlay fixed inset-0 z-40 bg-black/38 backdrop-blur-[6px]" />
         <Dialog.Content
+          onOpenAutoFocus={(e) => e.preventDefault()}
           style={
             dragY > 0
               ? { transform: `translateY(${dragY}px)`, transition: "none" }
