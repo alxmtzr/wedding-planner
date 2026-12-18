@@ -55,6 +55,7 @@ import {
   updateGuestAction,
 } from "@/app/actions";
 import { ComboSelect } from "@/components/combo-select";
+import { MotionCollapse } from "@/components/motion-primitives";
 import { Sheet } from "@/components/sheet";
 import { SwipeToDelete } from "@/components/swipe-to-delete";
 import {
@@ -287,8 +288,8 @@ function GuestFormSheet({
           {more ? t.common.lessDetails : t.common.moreDetails}
         </button>
 
-        {more && (
-          <div className="animate-expand space-y-3 pt-1">
+        <MotionCollapse open={more} keepMounted>
+          <div className="space-y-3 pt-1">
             <ComboSelect
               name="allergies"
               label={t.guests.allergies}
@@ -331,7 +332,7 @@ function GuestFormSheet({
               defaultValue={existing?.notes ?? ""}
             />
           </div>
-        )}
+        </MotionCollapse>
 
         <div
           className={`flex items-center pt-2 ${

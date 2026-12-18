@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { createOfferAction, selectOfferAction } from "@/app/actions";
+import { MotionCollapse } from "@/components/motion-primitives";
 import { Sheet } from "@/components/sheet";
 import { Button, Card, Input, Select, Textarea } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
@@ -230,8 +231,8 @@ function NewOfferFormBody({
         {more ? t.common.lessDetails : t.common.moreDetails}
       </button>
 
-      {more ? (
-        <div className="animate-expand space-y-3 pt-1">
+      <MotionCollapse open={more}>
+        <div className="space-y-3 pt-1">
           <Input
             name="capacity"
             type="number"
@@ -253,7 +254,7 @@ function NewOfferFormBody({
           </div>
           <Textarea name="notes" rows={2} label={t.common.notes} />
         </div>
-      ) : null}
+      </MotionCollapse>
 
       <div className="flex justify-end pt-2">
         <Button type="submit" className="w-full sm:w-auto">{t.common.create}</Button>

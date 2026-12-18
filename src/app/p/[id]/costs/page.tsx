@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, Building2, Columns2 } from "lucide-react";
+import { MotionBar } from "@/components/motion-primitives";
 import { Card, SectionHeader } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
 import { adultHeadcount, resolveContributionCents } from "@/domain/headcount";
@@ -336,15 +337,15 @@ export default async function CostsOverviewPage({
 
         {overallPct !== null ? (
           <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-700 ${
+            <MotionBar
+              pct={overallPct}
+              className={
                 snap.budget.state === "over"
                   ? "bg-[var(--danger)]"
                   : snap.budget.state === "warning"
                     ? "bg-[var(--warn)]"
                     : "bg-[var(--accent)]"
-              }`}
-              style={{ width: `${overallPct}%` }}
+              }
             />
           </div>
         ) : null}

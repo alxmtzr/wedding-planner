@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MotionTabPanel } from "@/components/motion-primitives";
 import { SegmentedControl } from "@/components/segmented-control";
 import { formatMoney } from "@/domain/money";
 import type { Dictionary, Locale } from "@/i18n";
@@ -65,13 +66,13 @@ export function CostsTabsClient({
         ]}
       />
 
-      <div key={tab} className="animate-page">
+      <MotionTabPanel tabKey={tab}>
         {tab === "expenses"
           ? expensesView
           : tab === "payments"
             ? paymentsView
             : contributionsView}
-      </div>
+      </MotionTabPanel>
     </div>
   );
 }

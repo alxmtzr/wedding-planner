@@ -11,6 +11,7 @@ import {
   updateTaskAction,
 } from "@/app/actions";
 import { ComboSelect } from "@/components/combo-select";
+import { MotionBar, MotionCollapse } from "@/components/motion-primitives";
 import { SegmentedControl } from "@/components/segmented-control";
 import { Sheet } from "@/components/sheet";
 import { SortableList } from "@/components/sortable-list";
@@ -320,10 +321,7 @@ export function TasksClient({
           <span className="tabular font-semibold text-[var(--accent)]">{donePct}%</span>
         </div>
         <div className="h-1.5 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
-          <div
-            className="h-full rounded-full bg-[var(--accent)] transition-all duration-500"
-            style={{ width: `${donePct}%` }}
-          />
+          <MotionBar pct={donePct} />
         </div>
       </div>
 
@@ -440,7 +438,7 @@ export function TasksClient({
                   </h2>
                 )}
 
-                {bucket !== "done" || isDoneBucketVisible ? (
+                <MotionCollapse open={bucket !== "done" || isDoneBucketVisible}>
                   <Card className="overflow-hidden">
                     <SortableList
                       items={items}
@@ -518,7 +516,7 @@ export function TasksClient({
                       )}
                     />
                   </Card>
-                ) : null}
+                </MotionCollapse>
               </section>
             );
           })}

@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { useOptimistic, useState, useTransition } from "react";
 import { reorderCategoriesAction } from "@/app/actions";
 import { CategoryIcon } from "@/components/category-icon";
+import { MotionCollapse } from "@/components/motion-primitives";
 import { SortableList } from "@/components/sortable-list";
 import { Badge, Card } from "@/components/ui";
 import type { BudgetState } from "@/domain/budget";
@@ -163,13 +164,13 @@ export function CostsCategoriesClient({
               }`}
             />
           </button>
-          {showEmpty ? (
-            <Card className="animate-expand overflow-hidden divide-y divide-[var(--separator)]">
+          <MotionCollapse open={showEmpty}>
+            <Card className="overflow-hidden divide-y divide-[var(--separator)]">
               {emptyRows.map((cat) => (
                 <div key={cat.id}>{renderCategoryRow(cat, null)}</div>
               ))}
             </Card>
-          ) : null}
+          </MotionCollapse>
         </div>
       ) : null}
     </div>

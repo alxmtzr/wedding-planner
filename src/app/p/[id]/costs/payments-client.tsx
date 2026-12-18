@@ -1,5 +1,7 @@
 "use client";
 
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, CreditCard, Scale } from "lucide-react";
 import { useTransition } from "react";
@@ -186,6 +188,7 @@ export function PaymentsClient({
           </Card>
         ) : (
           <Card className="overflow-hidden divide-y divide-[var(--separator)]">
+            <AnimatePresence initial={false}>
             {unpaidItems.map((pm) => {
               const rowBody = (
                 <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 min-w-0">
@@ -228,23 +231,33 @@ export function PaymentsClient({
                 </div>
               );
 
-              if (pm.source === "payment") {
-                return (
-                  <SwipeToDelete
-                    key={`${pm.source}-${pm.id}`}
-                    deleteLabel={t.common.delete}
-                    ariaLabel={`${t.common.delete} ${pm.label}`}
-                    disabled={pending}
-                    onDelete={() =>
-                      startTransition(() => deletePaymentAction(projectId, pm.id))
-                    }
-                  >
-                    {rowBody}
-                  </SwipeToDelete>
-                );
-              }
-              return <div key={`${pm.source}-${pm.id}`}>{rowBody}</div>;
+              return (
+                <m.div
+                  key={`${pm.source}-${pm.id}`}
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  className="overflow-hidden"
+                >
+                  {pm.source === "payment" ? (
+                    <SwipeToDelete
+                      deleteLabel={t.common.delete}
+                      ariaLabel={`${t.common.delete} ${pm.label}`}
+                      disabled={pending}
+                      onDelete={() =>
+                        startTransition(() => deletePaymentAction(projectId, pm.id))
+                      }
+                    >
+                      {rowBody}
+                    </SwipeToDelete>
+                  ) : (
+                    rowBody
+                  )}
+                </m.div>
+              );
             })}
+            </AnimatePresence>
 
             {unpaidOffers.map((uo) => (
               <div

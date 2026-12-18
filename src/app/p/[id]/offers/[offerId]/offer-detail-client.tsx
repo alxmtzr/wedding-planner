@@ -32,6 +32,7 @@ import {
   updatePaymentPayerAction,
 } from "@/app/actions";
 import { ComboSelect } from "@/components/combo-select";
+import { MotionCollapse } from "@/components/motion-primitives";
 import { Sheet } from "@/components/sheet";
 import { SortableList } from "@/components/sortable-list";
 import { SwipeToDelete } from "@/components/swipe-to-delete";
@@ -1112,7 +1113,7 @@ function EditOfferFormBody({
         <span>{more ? t.common.lessDetails : t.common.moreDetails}</span>
       </button>
 
-      <div className={more ? "space-y-4 animate-expand" : "hidden"}>
+      <MotionCollapse open={more} keepMounted className="space-y-4">
         <div className="rounded-2xl glass-inset p-3.5 space-y-2.5">
           <label className="flex items-center justify-between gap-2 text-xs font-medium cursor-pointer min-w-0">
             <span className="break-words">{t.costs.headcountOverride}</span>
@@ -1184,7 +1185,7 @@ function EditOfferFormBody({
           />
         </div>
         <Textarea name="notes" rows={2} label={t.common.notes} defaultValue={offer.notes} />
-      </div>
+      </MotionCollapse>
 
       <div className="flex items-center justify-between pt-2 hairline-t">
         <button
