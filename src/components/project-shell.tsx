@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import * as m from "motion/react-m";
 import {
   CheckSquare,
   ChevronDown,
@@ -231,12 +232,20 @@ export function ProjectShell({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`pressable min-w-0 py-1.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-all duration-200 ${
+                className={`pressable relative z-10 min-w-0 py-1.5 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors duration-200 ${
                   item.active
-                    ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                    ? "text-[var(--foreground)] font-semibold"
                     : "text-[var(--muted)] hover:text-[var(--foreground)]"
                 }`}
               >
+                {item.active ? (
+                  <m.span
+                    layoutId="mobile-bottom-tab-pill"
+                    aria-hidden="true"
+                    transition={{ type: "spring", stiffness: 500, damping: 36 }}
+                    className="absolute inset-0 -z-10 rounded-full bg-[var(--accent-soft)]"
+                  />
+                ) : null}
                 <Icon
                   className={`h-[19px] w-[19px] transition-transform duration-200 ${
                     item.active ? "scale-105" : "scale-100"

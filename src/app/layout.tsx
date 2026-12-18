@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { DynamicAppIcon } from "@/components/dynamic-app-icon";
+import { MotionProvider } from "@/components/motion-provider";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import "./globals.css";
 
@@ -76,8 +77,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f3f4f8" },
-    { media: "(prefers-color-scheme: dark)", color: "#07080c" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f6f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
   ],
 };
 
@@ -85,9 +86,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="de" data-scroll-behavior="smooth" className="h-full antialiased">
       <body className="min-h-full flex flex-col">
-        <DynamicAppIcon />
-        <PullToRefresh />
-        {children}
+        <MotionProvider>
+          <DynamicAppIcon />
+          <PullToRefresh />
+          {children}
+        </MotionProvider>
       </body>
     </html>
   );
