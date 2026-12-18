@@ -10,6 +10,7 @@ import {
   MapPin,
   Users,
 } from "lucide-react";
+import { MotionRing } from "@/components/motion-primitives";
 import { Badge, Card, SectionHeader } from "@/components/ui";
 import { formatMoney } from "@/domain/money";
 import { tr } from "@/i18n";
@@ -163,17 +164,10 @@ export default async function ProjectDashboardPage({
                   stroke="var(--surface-subtle)"
                   strokeWidth="8.5"
                 />
-                <circle
-                  cx="44"
-                  cy="44"
-                  r="36"
-                  fill="none"
+                <MotionRing
+                  circumference={ringCircumference}
+                  offset={ringOffset}
                   stroke={ringStroke}
-                  strokeWidth="8.5"
-                  strokeLinecap="round"
-                  strokeDasharray={ringCircumference}
-                  strokeDashoffset={ringOffset}
-                  style={{ transition: "stroke-dashoffset 700ms var(--ease-spring)" }}
                 />
               </svg>
               <span className="absolute text-xs font-semibold tabular">
