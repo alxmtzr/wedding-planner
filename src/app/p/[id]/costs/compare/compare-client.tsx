@@ -4,7 +4,6 @@ import Link from "next/link";
 import { AlertTriangle, Check, Scale, Star } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { selectOfferAction } from "@/app/actions";
-import { InfoPopover } from "@/components/info-popover";
 import { Badge, Button, Card, Input } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
 import { buildComparison } from "@/domain/comparison";
@@ -117,11 +116,10 @@ export function CompareClient({
                   type="checkbox"
                   checked={fairMode}
                   onChange={(e) => setFairMode(e.target.checked)}
-                  className="shrink-0"
+                  className="ios-switch shrink-0"
                 />
                 <span>{t.costs.fairCompareToggle}</span>
               </label>
-              <InfoPopover title={t.help.fairCompareTitle} text={t.help.fairCompare} />
             </div>
           </div>
 
@@ -306,13 +304,7 @@ export function CompareClient({
             {/* Select action row */}
             <tr>
               <td className="p-3.5 sm:p-4 text-xs font-medium text-[var(--muted)] sticky left-0 frosted z-10">
-                <span className="inline-flex items-center gap-1">
-                  <span>{t.common.actions}</span>
-                  <InfoPopover
-                    title={t.help.selectForBudgetTitle}
-                    text={t.help.selectForBudget}
-                  />
-                </span>
+                <span>{t.common.actions}</span>
               </td>
               {offers.map((o) => {
                 const active = isActiveOffer(o);

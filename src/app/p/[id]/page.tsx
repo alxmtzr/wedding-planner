@@ -7,11 +7,9 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
-  History,
   MapPin,
   Users,
 } from "lucide-react";
-import { InfoPopover } from "@/components/info-popover";
 import { Badge, Card, SectionHeader } from "@/components/ui";
 import { formatMoney } from "@/domain/money";
 import { tr } from "@/i18n";
@@ -73,21 +71,19 @@ export default async function ProjectDashboardPage({
         }
       />
 
-      {/* Top Bento KPI Cards */}
-      <div className="stagger-children grid gap-4 md:grid-cols-3">
+      {/* Top Bento KPI Cards — Trade Republic-inspired clean hierarchy */}
+      <div className="stagger-children grid gap-3.5 md:grid-cols-3">
         {/* Countdown Card */}
         <Link href={`/p/${id}/settings`} className="block min-w-0">
           <Card interactive className="p-5 h-full flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between text-xs font-medium text-[var(--muted)]">
               <span>{t.dashboard.countdownTitle}</span>
-              <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
-                <Calendar className="h-3.5 w-3.5" />
-              </span>
+              <Calendar className="h-3.5 w-3.5 opacity-60 shrink-0" />
             </div>
             <div>
               {snap.countdownDays !== null ? (
                 <>
-                  <p className="text-[42px] leading-none font-semibold tracking-[-0.03em] tabular">
+                  <p className="text-[40px] leading-none font-semibold tracking-[-0.032em] tabular">
                     {Math.max(0, snap.countdownDays)}
                   </p>
                   <p className="text-xs text-[var(--muted)] mt-1.5">
@@ -102,7 +98,7 @@ export default async function ProjectDashboardPage({
             </div>
             {project.venueCity ? (
               <p className="text-xs text-[var(--muted)] inline-flex items-center gap-1.5 truncate">
-                <MapPin className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                <MapPin className="h-3.5 w-3.5 opacity-60 shrink-0" />
                 <span className="truncate">{project.venueCity}</span>
               </p>
             ) : (
@@ -114,15 +110,9 @@ export default async function ProjectDashboardPage({
         {/* Budget Ring Card */}
         <Card interactive className="p-5 h-full flex items-center justify-between gap-3">
           <div className="space-y-2 min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--muted)]">
-              <Link href={`/p/${id}/costs`} className="truncate hover:text-[var(--accent)]">
-                {t.dashboard.budgetTitle}
-              </Link>
-              <InfoPopover
-                title={t.help.budgetOverviewTitle}
-                text={t.help.budgetOverview}
-              />
-            </div>
+            <Link href={`/p/${id}/costs`} className="block text-xs font-medium text-[var(--muted)] truncate hover:text-[var(--accent)]">
+              {t.dashboard.budgetTitle}
+            </Link>
             <Link href={`/p/${id}/costs`} className="block space-y-2 min-w-0">
               <p className="text-[26px] leading-tight font-semibold tracking-[-0.024em] tabular truncate">
                 {formatMoney(effectivePlanned, locale, false)}
@@ -196,18 +186,10 @@ export default async function ProjectDashboardPage({
         {/* Guests Summary Card */}
         <Card interactive className="p-5 h-full flex flex-col justify-between gap-4">
           <div className="flex items-center justify-between text-xs font-medium text-[var(--muted)]">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Link href={`/p/${id}/guests`} className="truncate hover:text-[var(--accent)]">
-                {t.dashboard.guestsTitle}
-              </Link>
-              <InfoPopover
-                title={t.help.headcountBasisTitle}
-                text={t.help.headcountBasis}
-              />
-            </div>
-            <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
-              <Users className="h-3.5 w-3.5" />
-            </span>
+            <Link href={`/p/${id}/guests`} className="truncate hover:text-[var(--foreground)]">
+              {t.dashboard.guestsTitle}
+            </Link>
+            <Users className="h-3.5 w-3.5 opacity-60 shrink-0" />
           </div>
           <Link href={`/p/${id}/guests`} className="block space-y-3">
             <div>
@@ -304,7 +286,7 @@ export default async function ProjectDashboardPage({
             </p>
           ) : (
             <div className="divide-y divide-[var(--separator)]">
-              {snap.upcomingTasks.map((tk) => (
+              {snap.upcomingTasks.slice(0, 3).map((tk) => (
                 <Link
                   key={tk.id}
                   href={`/p/${id}/tasks`}
@@ -376,80 +358,6 @@ export default async function ProjectDashboardPage({
           )}
         </Card>
       </div>
-
-      {/* Audit Log / Recent Activity Feed — calm, human-readable & progressively disclosed */}
-      {snap.auditFeed.length > 0 ? (
-        <Card className="p-5 space-y-3">
-          <div className="inline-flex items-center gap-2.5">
-            <span className="h-7 w-7 rounded-xl bg-[var(--surface-subtle)] text-[var(--muted)] inline-flex items-center justify-center shrink-0">
-              <History className="h-3.5 w-3.5" />
-            </span>
-            <h2 className="text-sm font-semibold tracking-tight">
-              {t.dashboard.recentActivity}
-            </h2>
-          </div>
-
-          <div className="divide-y divide-[var(--separator)]">
-            {snap.auditFeed.slice(0, 3).map((entry) => {
-              const verb = t.dashboard.auditActions[entry.action] ?? entry.action;
-              return (
-                <div
-                  key={entry.id}
-                  className="py-2 flex items-center justify-between gap-3 text-xs min-w-0"
-                >
-                  <div className="min-w-0 truncate">
-                    <span className="font-medium">
-                      {entry.actorName ?? "System"}
-                    </span>{" "}
-                    <span className="text-[var(--muted)]">·</span>{" "}
-                    <span>{entry.summary}</span>{" "}
-                    <span className="text-[var(--muted)]">({verb})</span>
-                  </div>
-                  <span className="text-[var(--muted)] tabular shrink-0 text-[11px]">
-                    {entry.createdAt.slice(0, 16).replace("T", " ")}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          {snap.auditFeed.length > 3 ? (
-            <details className="group pt-1">
-              <summary className="list-none cursor-pointer text-xs font-medium text-[var(--accent)] hover:underline inline-flex items-center gap-1 select-none">
-                <span className="group-open:hidden">
-                  {tr(t.dashboard.showAllActivity, { count: snap.auditFeed.length })}
-                </span>
-                <span className="hidden group-open:inline">
-                  {t.dashboard.hideActivity}
-                </span>
-              </summary>
-              <div className="divide-y divide-[var(--separator)] mt-2 hairline-t">
-                {snap.auditFeed.slice(3).map((entry) => {
-                  const verb = t.dashboard.auditActions[entry.action] ?? entry.action;
-                  return (
-                    <div
-                      key={entry.id}
-                      className="py-2 flex items-center justify-between gap-3 text-xs min-w-0"
-                    >
-                      <div className="min-w-0 truncate">
-                        <span className="font-medium">
-                          {entry.actorName ?? "System"}
-                        </span>{" "}
-                        <span className="text-[var(--muted)]">·</span>{" "}
-                        <span>{entry.summary}</span>{" "}
-                        <span className="text-[var(--muted)]">({verb})</span>
-                      </div>
-                      <span className="text-[var(--muted)] tabular shrink-0 text-[11px]">
-                        {entry.createdAt.slice(0, 16).replace("T", " ")}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </details>
-          ) : null}
-        </Card>
-      ) : null}
     </div>
   );
 }

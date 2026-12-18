@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, Building2, ChevronDown, Copy, Star } from "lucide-react";
 import { duplicateOfferAction } from "@/app/actions";
-import { HeadcountModeBanner } from "@/components/headcount-mode-banner";
 import { OfferExportMenu } from "@/components/offer-export-menu";
 import { BackPill, Badge, Card, SectionHeader } from "@/components/ui";
 import { formatMoney } from "@/domain/money";
@@ -255,16 +254,6 @@ export default async function OfferDetailPage({
             ) : null}
           </div>
         </div>
-
-        <HeadcountModeBanner
-          projectId={id}
-          headcountMode={snap.project.headcountMode}
-          expectedCount={snap.guestSummary.expected}
-          confirmedCount={snap.guestSummary.rsvp.yes}
-          hasOfferOverride={Boolean(co.offer.headcountOverride)}
-          inline
-          t={t}
-        />
       </Card>
 
       {co.totals.overCapacity && co.offer.capacity ? (

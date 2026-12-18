@@ -12,10 +12,8 @@ import {
 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { createOfferAction, selectOfferAction } from "@/app/actions";
-import { InfoPopover } from "@/components/info-popover";
-import { OfferExportMenu } from "@/components/offer-export-menu";
 import { Sheet } from "@/components/sheet";
-import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
+import { Button, Card, Input, Select, Textarea } from "@/components/ui";
 import { isActiveOffer } from "@/domain/budget";
 import { formatMoney } from "@/domain/money";
 import type { OfferStatus } from "@/domain/types";
@@ -91,7 +89,6 @@ export function NewOfferSheet({
         venues={venues}
         defaultVenueIds={defaultVenueIds}
         t={t}
-        onClose={() => setOpen(false)}
       />
     </Sheet>
   );
@@ -104,7 +101,6 @@ function NewOfferFormBody({
   venues,
   defaultVenueIds,
   t,
-  onClose,
 }: {
   projectId: string;
   categoryId: string;
@@ -112,7 +108,6 @@ function NewOfferFormBody({
   venues: VenueOption[];
   defaultVenueIds: string[];
   t: Dictionary;
-  onClose: () => void;
 }) {
   const [more, setMore] = useState(false);
   const [scopeSpecific, setScopeSpecific] = useState(defaultVenueIds.length > 0);
@@ -135,7 +130,6 @@ function NewOfferFormBody({
         label={t.costs.vendorName}
         placeholder={t.costs.vendorPlaceholder}
         required
-        autoFocus
       />
       <div className="grid grid-cols-2 gap-3">
         <Select name="status" label={t.costs.status} defaultValue="quoted">
@@ -169,7 +163,7 @@ function NewOfferFormBody({
               }}
               className={`pressable px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
                 !scopeSpecific
-                  ? "btn-primary-glass text-white"
+                  ? "btn-primary-glass"
                   : "btn-secondary-glass text-[var(--foreground)]"
               }`}
             >
@@ -185,7 +179,7 @@ function NewOfferFormBody({
               }}
               className={`pressable px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer ${
                 scopeSpecific
-                  ? "btn-primary-glass text-white"
+                  ? "btn-primary-glass"
                   : "btn-secondary-glass text-[var(--foreground)]"
               }`}
             >
@@ -216,20 +210,16 @@ function NewOfferFormBody({
       ) : null}
 
       <div className="flex items-center justify-between gap-2 rounded-2xl glass-inset px-3.5 py-2.5">
-        <label className="flex items-center gap-2.5 text-sm cursor-pointer min-w-0">
+        <label className="flex items-center justify-between gap-2.5 text-sm cursor-pointer min-w-0 w-full">
+          <span className="truncate">{t.costs.selectForBudget}</span>
           <input
             type="checkbox"
             name="isSelected"
             defaultChecked={scopeSpecific}
             key={scopeSpecific ? "scoped" : "general"}
-            className="shrink-0"
+            className="ios-switch shrink-0"
           />
-          <span className="truncate">{t.costs.selectForBudget}</span>
         </label>
-        <InfoPopover
-          title={t.help.selectForBudgetTitle}
-          text={t.help.selectForBudget}
-        />
       </div>
 
       <button
@@ -265,11 +255,8 @@ function NewOfferFormBody({
         </div>
       ) : null}
 
-      <div className="flex justify-end gap-2 pt-2">
-        <Button type="button" variant="secondary" onClick={onClose}>
-          {t.common.cancel}
-        </Button>
-        <Button type="submit">{t.common.create}</Button>
+      <div className="flex justify-end pt-2">
+        <Button type="submit" className="w-full sm:w-auto">{t.common.create}</Button>
       </div>
     </form>
   );
@@ -307,10 +294,6 @@ export function CategoryOffersClient({
     <div className="space-y-4 min-w-0">
       {!hideCompareToolbar && offers.length >= 2 ? (
         <div className="flex items-center justify-end gap-1.5">
-          <InfoPopover
-            title={t.help.compareCheckboxTitle}
-            text={t.help.compareCheckbox}
-          />
           <Link
             href={`/p/${projectId}/costs/compare?categoryId=${categoryId}&ids=${compareIds.join(",")}`}
             className="pressable min-h-9 px-4 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--accent)]/16"
@@ -352,48 +335,50 @@ export function CategoryOffersClient({
                 key={o.id}
                 interactive
                 className={`p-5 sm:p-6 flex flex-col justify-between gap-4 ${
-                  active
-                    ? "ring-2 ring-[var(--accent)] shadow-[0_12px_32px_-10px_var(--accent-ring)]"
-                    : ""
+                  active ? "border-[var(--foreground)]/30" : ""
                 }`}
               >
-                <div className="space-y-2.5 min-w-0">
+                <div className="space-y-2 min-w-0">
                   <div className="flex items-start justify-between gap-2 min-w-0">
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/p/${projectId}/offers/${o.id}`}
-                        className="text-lg font-semibold tracking-tight hover:text-[var(--accent)] transition-colors block truncate"
+                        className="text-lg font-semibold tracking-tight hover:opacity-75 transition-opacity block truncate"
                       >
                         {o.vendorName}
                       </Link>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                        <Badge
-                          tone={
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 text-xs text-[var(--muted)]">
+                        <span
+                          className={
                             o.status === "booked"
-                              ? "ok"
+                              ? "text-[var(--ok)] font-medium"
                               : o.status === "rejected"
-                                ? "danger"
-                                : "neutral"
+                                ? "text-[var(--danger)] font-medium"
+                                : ""
                           }
                         >
                           {t.costs.statuses[o.status]}
-                        </Badge>
-                        {active ? <Badge tone="accent">{t.costs.selectedBadge}</Badge> : null}
-                        {!isVenueCategory && o.venueScopeNames ? (
-                          o.venueScopeNames.length > 0 ? (
-                            <Badge tone="warn">
-                              {tr(t.costs.venueScopeBadge, {
-                                venues: o.venueScopeNames.join(", "),
-                              })}
-                            </Badge>
-                          ) : (
-                            <Badge>{t.costs.venueScopeGeneralBadge}</Badge>
-                          )
-                        ) : null}
+                        </span>
                         {o.rating ? (
-                          <span className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--warn)]">
-                            <Star className="h-3.5 w-3.5 fill-current" />
+                          <span className="inline-flex items-center gap-0.5 tabular">
+                            · <Star className="h-3 w-3 fill-[var(--warn)] text-[var(--warn)]" />{" "}
                             {o.rating}
+                          </span>
+                        ) : null}
+                        {active ? (
+                          <span className="inline-flex items-center gap-1 text-[var(--ok)] font-medium">
+                            · <span className="h-1.5 w-1.5 rounded-full bg-[var(--ok)]" />
+                            {t.costs.selectedBadge}
+                          </span>
+                        ) : null}
+                        {!isVenueCategory && o.venueScopeNames ? (
+                          <span>
+                            ·{" "}
+                            {o.venueScopeNames.length > 0
+                              ? tr(t.costs.venueScopeBadge, {
+                                  venues: o.venueScopeNames.join(", "),
+                                })
+                              : t.costs.venueScopeGeneralBadge}
                           </span>
                         ) : null}
                       </div>
@@ -413,61 +398,19 @@ export function CategoryOffersClient({
                     ) : null}
                   </div>
 
-                  <div className="pt-1.5 space-y-1">
-                    {isVenueCategory ? (
-                      <p className="text-[11px] font-medium text-[var(--muted)]">
-                        {t.costs.packageTotal}
-                      </p>
-                    ) : null}
+                  <Link href={`/p/${projectId}/offers/${o.id}`} className="block pt-1 space-y-0.5">
                     <p className="text-[26px] leading-tight font-semibold tracking-[-0.024em] tabular">
                       {formatMoney(o.totalCents, locale)}
                     </p>
-                    {hasExternal && o.venueDirectCents !== undefined ? (
-                      <p className="text-xs text-[var(--muted)] tabular break-words">
-                        {tr(t.costs.venueOfferPart, {
-                          amount: formatMoney(o.venueDirectCents, locale),
-                        })}{" "}
-                        ·{" "}
-                        <span className="text-[var(--accent)] font-medium">
-                          {tr(t.costs.externalPart, {
-                            amount: formatMoney(o.externalTotalCents ?? 0, locale),
-                          })}
-                        </span>
-                      </p>
-                    ) : null}
-                    {o.perGuestCents !== null ? (
-                      <p className="text-xs text-[var(--muted)] tabular">
-                        {formatMoney(o.perGuestCents, locale)} ·{" "}
-                        {tr(t.costs.perGuest, { count: o.headcount })}
-                      </p>
-                    ) : null}
-                  </div>
-
-                  {isVenueCategory &&
-                  o.coveredCategoryNames &&
-                  o.coveredCategoryNames.length > 0 ? (
-                    <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                      <span className="text-[11px] text-[var(--muted)] mr-0.5">
-                        {t.costs.coveredServices}
-                      </span>
-                      {o.coveredCategoryNames.slice(0, 3).map((cn) => (
-                        <Badge key={cn}>{cn}</Badge>
-                      ))}
-                      {o.coveredCategoryNames.length > 3 ? (
-                        <Badge>+{o.coveredCategoryNames.length - 3}</Badge>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  {isVenueCategory &&
-                  o.missingCategoryNames &&
-                  o.missingCategoryNames.length > 0 ? (
-                    <p className="text-[11px] text-[var(--warn)] leading-relaxed break-words">
-                      {tr(t.costs.missingVsOtherLocations, {
-                        categories: o.missingCategoryNames.join(", "),
-                      })}
+                    <p className="text-xs text-[var(--muted)] tabular break-words">
+                      {o.perGuestCents !== null
+                        ? `${formatMoney(o.perGuestCents, locale)} · ${tr(t.costs.perGuest, { count: o.headcount })}`
+                        : null}
+                      {hasExternal && o.venueDirectCents !== undefined
+                        ? `${o.perGuestCents !== null ? " · " : ""}${tr(t.costs.externalPart, { amount: formatMoney(o.externalTotalCents ?? 0, locale) })}`
+                        : null}
                     </p>
-                  ) : null}
+                  </Link>
 
                   {o.overCapacity && o.capacity ? (
                     <p className="text-xs text-[var(--warn)] inline-flex items-center gap-1">
@@ -483,48 +426,32 @@ export function CategoryOffersClient({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-3 hairline-t">
-                  <div className="inline-flex items-center gap-2">
-                    <Link
-                      href={`/p/${projectId}/offers/${o.id}`}
-                      className="pressable group text-xs font-semibold text-[var(--accent)] inline-flex items-center gap-1 hover:underline"
-                    >
-                      <span>
-                        {t.costs.itemsTitle} ({o.itemCount})
-                      </span>
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
-                    </Link>
-                    <OfferExportMenu
-                      projectId={projectId}
-                      offerId={o.id}
-                      exportTxt={o.exportTxt}
-                      exportTxtDetailed={o.exportTxtDetailed}
-                      compact
-                      t={t}
-                    />
-                  </div>
+                  <Link
+                    href={`/p/${projectId}/offers/${o.id}`}
+                    className="pressable group text-xs font-medium text-[var(--muted)] hover:text-[var(--accent)] inline-flex items-center gap-1"
+                  >
+                    <span>
+                      {t.costs.itemsTitle} ({o.itemCount})
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </Link>
                   {o.status !== "rejected" ? (
-                    <div className="inline-flex items-center gap-1">
-                      <InfoPopover
-                        title={t.help.selectForBudgetTitle}
-                        text={t.help.selectForBudget}
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={active ? "primary" : "secondary"}
-                        disabled={pending || o.status === "booked"}
-                        onClick={() =>
-                          startTransition(() =>
-                            selectOfferAction(projectId, o.id, !o.isSelected),
-                          )
-                        }
-                      >
-                        {active ? <Check className="h-3.5 w-3.5" /> : null}
-                        <span>
-                          {active ? t.costs.selectedForBudget : t.costs.selectForBudget}
-                        </span>
-                      </Button>
-                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={active ? "primary" : "secondary"}
+                      disabled={pending || o.status === "booked"}
+                      onClick={() =>
+                        startTransition(() =>
+                          selectOfferAction(projectId, o.id, !o.isSelected),
+                        )
+                      }
+                    >
+                      {active ? <Check className="h-3.5 w-3.5" /> : null}
+                      <span>
+                        {active ? t.costs.selectedForBudget : t.costs.selectForBudget}
+                      </span>
+                    </Button>
                   ) : null}
                 </div>
               </Card>

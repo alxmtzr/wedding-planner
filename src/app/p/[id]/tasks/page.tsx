@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import { ListChecks } from "lucide-react";
 import { applyTaskTemplateAction } from "@/app/actions";
-import { InfoPopover } from "@/components/info-popover";
 import { Button, SectionHeader } from "@/components/ui";
 import { todayIso } from "@/domain/dates";
 import { resolveTaskDueDate, taskBucket } from "@/domain/schedule";
@@ -52,13 +51,6 @@ export default async function TasksPage({
     <div className="space-y-5 min-w-0">
       <SectionHeader
         title={t.tasks.title}
-        subtitle={t.tasks.subtitle}
-        info={
-          <InfoPopover
-            title={t.help.relativeTaskDueTitle}
-            text={`${t.help.dragReorderHint}. ${t.help.swipeDeleteHint}. ${t.help.relativeTaskDue}`}
-          />
-        }
         action={
           <div className="flex items-center gap-2">
             <form action={applyTaskTemplateAction.bind(null, id)}>

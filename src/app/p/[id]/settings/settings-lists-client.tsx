@@ -15,7 +15,6 @@ import {
 } from "@/app/actions";
 import { CategoryIcon, ICON_KEYS } from "@/components/category-icon";
 import { ComboSelect } from "@/components/combo-select";
-import { InfoPopover } from "@/components/info-popover";
 import { Sheet } from "@/components/sheet";
 import { Button, Card, Input, Select } from "@/components/ui";
 import { formatMoney } from "@/domain/money";
@@ -166,7 +165,7 @@ function AddCategorySettingsSheet({ projectId, t }: { projectId: string; t: Dict
         }}
         className="space-y-4"
       >
-        <Input name="name" label={t.costs.categoryName} required autoFocus />
+        <Input name="name" label={t.costs.categoryName} required />
         <div className="grid sm:grid-cols-2 gap-3">
           <Select name="icon" label={t.pickers.iconLabel} defaultValue="tag">
             {ICON_KEYS.map((key) => (
@@ -235,7 +234,7 @@ function AgeGroupRowSheet({
         }}
         className="space-y-4"
       >
-        <Input name="name" label={t.guests.ageGroup} defaultValue={item.name} required autoFocus />
+        <Input name="name" label={t.guests.ageGroup} defaultValue={item.name} required />
         <div
           className={`flex items-center pt-2 ${
             item.canDelete ? "justify-between hairline-t" : "justify-end"
@@ -358,7 +357,7 @@ function GuestGroupRowSheet({
         }}
         className="space-y-4"
       >
-        <Input name="name" label={t.guests.groupLabel} defaultValue={item.name} required autoFocus />
+        <Input name="name" label={t.guests.groupLabel} defaultValue={item.name} required />
         <div className="flex items-center justify-between pt-2 hairline-t">
           <button
             type="button"
@@ -419,7 +418,6 @@ function AddGuestGroupSheet({ projectId, t }: { projectId: string; t: Dictionary
           label={t.settings.addGuestGroup}
           placeholder={t.pickers.newGroupPlaceholder}
           required
-          autoFocus
         />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
@@ -459,10 +457,6 @@ export function SettingsListsClient({
             <h2 className="text-base font-semibold tracking-tight truncate">
               {t.settings.categoriesSection}
             </h2>
-            <InfoPopover
-              title={t.help.costsArchitectureTitle}
-              text={t.help.costsArchitecture}
-            />
           </div>
           <AddCategorySettingsSheet projectId={projectId} t={t} />
         </div>
@@ -511,10 +505,6 @@ export function SettingsListsClient({
             <h2 className="text-base font-semibold tracking-tight truncate">
               {t.settings.guestGroupsSection}
             </h2>
-            <InfoPopover
-              title={t.help.guestGroupVsHouseholdTitle}
-              text={t.help.guestGroup}
-            />
           </div>
           <AddGuestGroupSheet projectId={projectId} t={t} />
         </div>

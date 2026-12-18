@@ -70,4 +70,10 @@ export interface CostItem {
   isExternal?: boolean;
   /** Optional external vendor or note label for external add-on items. */
   vendorOrigin?: string;
+  /** Whether this individual cost item has been marked paid. */
+  isPaid?: boolean;
+  /** Who paid this item ("bride" | "groom" | "shared"). */
+  paidBy?: Payer;
+  /** ISO date when this item was marked paid. */
+  paidAt?: IsoDate | null;
 }

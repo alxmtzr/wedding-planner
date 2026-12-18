@@ -6,6 +6,7 @@ import { useTransition } from "react";
 import {
   deletePaymentAction,
   quickPayOfferAction,
+  toggleCostItemPaidAction,
   togglePaymentPaidAction,
   updatePaymentPayerAction,
 } from "@/app/actions";
@@ -18,6 +19,7 @@ import { tr, type Dictionary, type Locale } from "@/i18n";
 
 export interface PaymentHubRow {
   id: string;
+  source: "payment" | "cost_item";
   offerId: string;
   vendorName: string;
   categoryName: string;
@@ -69,7 +71,7 @@ export function PaymentsClient({
     return t.costs.payers.shared;
   };
 
-  const unpaidScheduled = payments.filter((p) => !p.paidAt);
+  const unpaidItems = payments.filter((p) => !p.paidAt);
   const paidRows = payments.filter((p) => Boolean(p.paidAt));
 
   const settlementHeadline =
@@ -81,18 +83,26 @@ export function PaymentsClient({
         })
       : t.costs.settlementBalanced;
 
+  const markRowPaid = (row: PaymentHubRow, payer: Payer) => {
+    startTransition(() => {
+      if (row.source === "cost_item") {
+        return toggleCostItemPaidAction(projectId, row.id, true, payer);
+      }
+      return togglePaymentPaidAction(projectId, row.id, true, payer);
+    });
+  };
+
+  const changeRowPayer = (row: PaymentHubRow, payer: Payer) => {
+    startTransition(() => {
+      if (row.source === "cost_item") {
+        return toggleCostItemPaidAction(projectId, row.id, true, payer);
+      }
+      return updatePaymentPayerAction(projectId, row.id, payer);
+    });
+  };
+
   return (
     <section className="space-y-5 min-w-0">
-      <div className="min-w-0">
-        <h2 className="text-base font-semibold tracking-tight inline-flex items-center gap-2">
-          <Scale className="h-4 w-4 text-[var(--accent)] shrink-0" />
-          <span>{t.costs.paymentsHubTitle}</span>
-        </h2>
-        <p className="text-xs text-[var(--muted)] mt-0.5 leading-relaxed">
-          {t.costs.paymentsHubSubtitle}
-        </p>
-      </div>
-
       {/* Settlement Summary Hero Card */}
       <Card
         data-testid="settlement-summary-card"
@@ -100,8 +110,9 @@ export function PaymentsClient({
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1 min-w-0">
-            <p className="text-xs font-medium text-[var(--muted)]">
-              {t.costs.settlementHint}
+            <p className="text-xs font-medium text-[var(--muted)] inline-flex items-center gap-1.5">
+              <Scale className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+              <span>{t.costs.paymentsHubTitle}</span>
             </p>
             <p
               data-testid="settlement-headline"
@@ -162,28 +173,21 @@ export function PaymentsClient({
         </div>
       </Card>
 
-      {/* Still to pay: unpaid scheduled payments + open active/booked offer balances */}
+      {/* Still to pay: unpaid scheduled payments + unpaid active cost items + open offer balances */}
+      {(unpaidItems.length > 0 || unpaidOffers.length > 0 || paidRows.length === 0) ? (
       <div className="space-y-2.5">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)] px-1">
           {t.costs.stillToPayTitle}
         </h3>
 
-        {unpaidScheduled.length === 0 && unpaidOffers.length === 0 ? (
+        {unpaidItems.length === 0 && unpaidOffers.length === 0 ? (
           <Card className="p-6 text-center text-xs text-[var(--muted)]">
             {t.costs.stillToPayEmpty}
           </Card>
         ) : (
           <Card className="overflow-hidden divide-y divide-[var(--separator)]">
-            {unpaidScheduled.map((pm) => (
-              <SwipeToDelete
-                key={pm.id}
-                deleteLabel={t.common.delete}
-                ariaLabel={`${t.common.delete} ${pm.label}`}
-                disabled={pending}
-                onDelete={() =>
-                  startTransition(() => deletePaymentAction(projectId, pm.id))
-                }
-              >
+            {unpaidItems.map((pm) => {
+              const rowBody = (
                 <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 min-w-0">
                   <div className="min-w-0 flex-1 basis-48">
                     <Link
@@ -210,12 +214,9 @@ export function PaymentsClient({
                         <button
                           key={payer}
                           type="button"
+                          data-testid={`pay-${pm.source}-${pm.id}-${payer}`}
                           disabled={pending}
-                          onClick={() =>
-                            startTransition(() =>
-                              togglePaymentPaidAction(projectId, pm.id, true, payer),
-                            )
-                          }
+                          onClick={() => markRowPaid(pm, payer)}
                           className="pressable px-2.5 py-1 rounded-full hover:bg-[var(--surface-solid)] hover:shadow-xs cursor-pointer transition-all"
                           title={`${t.costs.markPaid} (${payerName(payer)})`}
                         >
@@ -225,8 +226,25 @@ export function PaymentsClient({
                     </div>
                   </div>
                 </div>
-              </SwipeToDelete>
-            ))}
+              );
+
+              if (pm.source === "payment") {
+                return (
+                  <SwipeToDelete
+                    key={`${pm.source}-${pm.id}`}
+                    deleteLabel={t.common.delete}
+                    ariaLabel={`${t.common.delete} ${pm.label}`}
+                    disabled={pending}
+                    onDelete={() =>
+                      startTransition(() => deletePaymentAction(projectId, pm.id))
+                    }
+                  >
+                    {rowBody}
+                  </SwipeToDelete>
+                );
+              }
+              return <div key={`${pm.source}-${pm.id}`}>{rowBody}</div>;
+            })}
 
             {unpaidOffers.map((uo) => (
               <div
@@ -289,8 +307,9 @@ export function PaymentsClient({
           </Card>
         )}
       </div>
+      ) : null}
 
-      {/* Paid history with 1-tap payer switcher & SwipeToDelete */}
+      {/* Paid history with 1-tap payer switcher */}
       <div className="space-y-2.5">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)] px-1 inline-flex items-center gap-1.5">
           <CreditCard className="h-3.5 w-3.5" />
@@ -305,16 +324,8 @@ export function PaymentsClient({
           </Card>
         ) : (
           <Card className="overflow-hidden divide-y divide-[var(--separator)]">
-            {paidRows.map((pm) => (
-              <SwipeToDelete
-                key={pm.id}
-                deleteLabel={t.common.delete}
-                ariaLabel={`${t.common.delete} ${pm.label}`}
-                disabled={pending}
-                onDelete={() =>
-                  startTransition(() => deletePaymentAction(projectId, pm.id))
-                }
-              >
+            {paidRows.map((pm) => {
+              const rowBody = (
                 <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 min-w-0 hover:bg-[var(--surface-subtle)]/45 transition-colors">
                   <div className="min-w-0 flex-1 basis-48">
                     <Link
@@ -338,11 +349,7 @@ export function PaymentsClient({
                             type="button"
                             disabled={pending}
                             onClick={() => {
-                              if (!active) {
-                                startTransition(() =>
-                                  updatePaymentPayerAction(projectId, pm.id, payer),
-                                );
-                              }
+                              if (!active) changeRowPayer(pm, payer);
                             }}
                             className={`pressable px-2.5 py-1 rounded-full cursor-pointer transition-all ${
                               active
@@ -361,8 +368,25 @@ export function PaymentsClient({
                     </span>
                   </div>
                 </div>
-              </SwipeToDelete>
-            ))}
+              );
+
+              if (pm.source === "payment") {
+                return (
+                  <SwipeToDelete
+                    key={`${pm.source}-${pm.id}`}
+                    deleteLabel={t.common.delete}
+                    ariaLabel={`${t.common.delete} ${pm.label}`}
+                    disabled={pending}
+                    onDelete={() =>
+                      startTransition(() => deletePaymentAction(projectId, pm.id))
+                    }
+                  >
+                    {rowBody}
+                  </SwipeToDelete>
+                );
+              }
+              return <div key={`${pm.source}-${pm.id}`}>{rowBody}</div>;
+            })}
           </Card>
         )}
       </div>

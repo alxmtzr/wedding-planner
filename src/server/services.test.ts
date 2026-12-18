@@ -480,6 +480,23 @@ describe("server services & database integration", () => {
       deleteContribution(db, sam, perGuestGiftId);
       deleteGuest(db, sam, kidId);
 
+      // Per-cost-item paid status & payer feed directly into budget paid/open & settlement!
+      const cashItemId = createCostItem(db, sam, {
+        offerId: barnId,
+        categoryId: locationCat.id,
+        label: "Kaution Bar",
+        type: "flat",
+        amountCents: 60_000,
+        isPaid: true,
+        paidBy: "groom",
+      });
+      selectOfferInCategory(db, sam, barnId, true);
+      const snapWithPaidItem = getProjectSnapshot(db, pid, "2026-12-05")!;
+      expect(snapWithPaidItem.settlement.groomPaidCents).toBe(60_000);
+      expect(snapWithPaidItem.settlement.debtor).toBe("bride");
+      expect(snapWithPaidItem.settlement.settlementCents).toBe(30_000);
+      deleteCostItem(db, sam, cashItemId);
+
       deletePayment(db, sam, balanceId);
       deleteOffer(db, sam, barnId);
       deleteGuest(db, sam, annaId);
