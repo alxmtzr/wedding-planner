@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useOptimistic, useState, useTransition } from "react";
+import { toast } from "sonner";
 import {
   createCostItemAction,
   createPaymentAction,
@@ -141,7 +142,7 @@ function CostItemPaidPill({
           align="end"
           sideOffset={6}
           collisionPadding={12}
-          className="popover-content liquid-glass z-50 w-48 rounded-2xl p-1.5 shadow-xl text-xs focus:outline-none"
+          className="popover-content surface-popover z-50 w-48 rounded-2xl p-1.5 text-xs focus:outline-none"
         >
           {(["bride", "groom", "shared"] as Payer[]).map((payer) => {
             const active = isPaid && paidBy === payer;
@@ -152,9 +153,10 @@ function CostItemPaidPill({
                 data-testid={`item-pay-${itemId}-${payer}`}
                 onClick={() => {
                   setOpen(false);
-                  startTransition(() =>
-                    toggleCostItemPaidAction(projectId, itemId, true, payer),
-                  );
+                  startTransition(async () => {
+                    await toggleCostItemPaidAction(projectId, itemId, true, payer);
+                    toast.success(`${t.dashboard.paid} (${payerLabel(payer)})`);
+                  });
                 }}
                 className={`pressable w-full px-3 py-2 rounded-xl font-medium flex items-center justify-between gap-2 cursor-pointer ${
                   active
@@ -173,9 +175,10 @@ function CostItemPaidPill({
               data-testid={`item-pay-${itemId}-open`}
               onClick={() => {
                 setOpen(false);
-                startTransition(() =>
-                  toggleCostItemPaidAction(projectId, itemId, false),
-                );
+                startTransition(async () => {
+                  await toggleCostItemPaidAction(projectId, itemId, false);
+                  toast.success(t.dashboard.open);
+                });
               }}
               className="pressable w-full px-3 py-2 rounded-xl font-medium text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--foreground)] text-left cursor-pointer mt-0.5 border-t border-[var(--separator)]"
             >
@@ -525,62 +528,6 @@ function CostItemFormBody({
         required
       />
 
-      {isVenueOffer ? (
-        <div className="rounded-2xl glass-inset p-3.5 space-y-2.5">
-          <label className="flex items-center gap-2.5 text-sm font-medium cursor-pointer min-w-0">
-            <input
-              type="checkbox"
-              name="isExternal"
-              checked={isExternal}
-              onChange={(e) => {
-                setIsExternal(e.target.checked);
-                if (e.target.checked && includedFree) {
-                  setIncludedFree(false);
-                  if (unitPrice === "0") setUnitPrice("");
-                }
-              }}
-              className="shrink-0"
-            />
-            <span className="break-words">{t.costs.externalItemToggle}</span>
-          </label>
-          {isExternal ? (
-            <div className="animate-expand pt-1">
-              <Input
-                name="vendorOrigin"
-                label={t.costs.externalVendorLabel}
-                placeholder={t.costs.externalVendorPlaceholder}
-                value={vendorOrigin}
-                onChange={(e) => setVendorOrigin(e.target.value)}
-                className="bg-[var(--surface-solid)]"
-              />
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {!isExternal ? (
-        <div className="flex items-center justify-between gap-2 rounded-2xl glass-inset px-3.5 py-2.5">
-          <label className="flex items-center gap-2.5 text-sm font-medium cursor-pointer min-w-0">
-            <input
-              type="checkbox"
-              checked={includedFree}
-              onChange={(e) => {
-                const checked = e.target.checked;
-                setIncludedFree(checked);
-                if (checked) {
-                  setType("flat");
-                  setUnitPrice("0");
-                } else if (unitPrice === "0") {
-                  setUnitPrice("");
-                }
-              }}
-              className="check-ok shrink-0"
-            />
-            <span className="truncate">{t.costs.includedToggle}</span>
-          </label>
-        </div>
-      ) : null}
-
       {includedFree ? (
         <>
           <input type="hidden" name="type" value="flat" />
@@ -828,6 +775,62 @@ function CostItemFormBody({
         </div>
       )}
 
+      {!isExternal ? (
+        <div className="flex items-center justify-between gap-2 rounded-2xl glass-inset px-3.5 py-2.5">
+          <label className="flex items-center justify-between gap-2.5 text-sm font-medium cursor-pointer min-w-0 w-full">
+            <span className="truncate">{t.costs.includedToggle}</span>
+            <input
+              type="checkbox"
+              checked={includedFree}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setIncludedFree(checked);
+                if (checked) {
+                  setType("flat");
+                  setUnitPrice("0");
+                } else if (unitPrice === "0") {
+                  setUnitPrice("");
+                }
+              }}
+              className="ios-switch shrink-0"
+            />
+          </label>
+        </div>
+      ) : null}
+
+      {isVenueOffer ? (
+        <div className="rounded-2xl glass-inset p-3.5 space-y-2.5">
+          <label className="flex items-center gap-2.5 text-sm font-medium cursor-pointer min-w-0">
+            <input
+              type="checkbox"
+              name="isExternal"
+              checked={isExternal}
+              onChange={(e) => {
+                setIsExternal(e.target.checked);
+                if (e.target.checked && includedFree) {
+                  setIncludedFree(false);
+                  if (unitPrice === "0") setUnitPrice("");
+                }
+              }}
+              className="shrink-0"
+            />
+            <span className="break-words">{t.costs.externalItemToggle}</span>
+          </label>
+          {isExternal ? (
+            <div className="animate-expand pt-1">
+              <Input
+                name="vendorOrigin"
+                label={t.costs.externalVendorLabel}
+                placeholder={t.costs.externalVendorPlaceholder}
+                value={vendorOrigin}
+                onChange={(e) => setVendorOrigin(e.target.value)}
+                className="bg-[var(--surface-solid)]"
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="flex items-center justify-between gap-2">
         <label className="flex items-center justify-between gap-2.5 text-sm cursor-pointer min-w-0 w-full">
           <span className="truncate">{t.costs.optionalItem}</span>
@@ -921,9 +924,9 @@ export function EditOfferSheet({
       onOpenChange={handleOpenChange}
       title={t.common.edit}
       trigger={
-        <Button variant="secondary" size="sm">
+        <Button variant="secondary" size="sm" aria-label={t.common.edit}>
           <Edit3 className="h-3.5 w-3.5" />
-          <span>{t.common.edit}</span>
+          <span className="hidden sm:inline">{t.common.edit}</span>
         </Button>
       }
     >
@@ -1351,9 +1354,6 @@ export function OfferItemsAndPaymentsClient({
                     <span className="text-sm font-medium break-words group-hover:text-[var(--accent)] transition-colors">
                       {item.label}
                     </span>
-                    {item.categoryId !== offer.categoryId ? (
-                      <Badge>{catName.get(item.categoryId) ?? ""}</Badge>
-                    ) : null}
                     {item.isExternal ? (
                       <Badge tone="warn">
                         {item.vendorOrigin
@@ -1366,6 +1366,9 @@ export function OfferItemsAndPaymentsClient({
                     ) : null}
                   </div>
                   <p className="text-xs text-[var(--muted)] tabular break-words">
+                    {item.categoryId !== offer.categoryId && catName.get(item.categoryId)
+                      ? `${catName.get(item.categoryId)} · `
+                      : ""}
                     {describeCostItemFormula(item, ageGroups, headcount, locale, t)}
                   </p>
                 </button>
@@ -1574,12 +1577,8 @@ export function OfferItemsAndPaymentsClient({
             ) : null}
           </Card>
         ) : (
-          <Card className="px-4 py-3 sm:px-5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span className="text-xs font-medium text-[var(--muted)] inline-flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
-                <span>{t.costs.externalAddonsTitle}</span>
-              </span>
+          <div className="px-1 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               {missingComparisonCategories.map((mc) => (
                 <CostItemFormSheet
                   key={mc.id}
@@ -1598,7 +1597,7 @@ export function OfferItemsAndPaymentsClient({
                   trigger={
                     <button
                       type="button"
-                      className="pressable px-2.5 py-1 rounded-full bg-[var(--warn)]/12 border border-[var(--warn)]/30 text-[var(--foreground)] text-[11px] font-medium cursor-pointer hover:border-[var(--accent)]"
+                      className="pressable px-2.5 py-1 rounded-full bg-[var(--warn)]/12 border border-[var(--warn)]/25 text-[var(--foreground)] text-[11px] font-medium cursor-pointer"
                     >
                       {tr(t.costs.quickAddMissingExternal, { category: mc.name })}
                     </button>
@@ -1625,7 +1624,7 @@ export function OfferItemsAndPaymentsClient({
                 </Button>
               }
             />
-          </Card>
+          </div>
         )
       ) : null}
 

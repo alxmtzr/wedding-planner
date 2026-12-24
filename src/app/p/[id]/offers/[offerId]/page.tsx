@@ -4,6 +4,7 @@ import { AlertTriangle, Building2, ChevronDown, Copy, Star } from "lucide-react"
 import { duplicateOfferAction } from "@/app/actions";
 import { OfferExportMenu } from "@/components/offer-export-menu";
 import { BackPill, Badge, Card, SectionHeader } from "@/components/ui";
+import { pluralizeAgeGroup } from "@/domain/dates";
 import { formatMoney } from "@/domain/money";
 import { tr } from "@/i18n";
 import { getServerI18n } from "@/i18n/server";
@@ -113,7 +114,10 @@ export default async function OfferDetailPage({
 
   const headcountBreakdown = snap.ageGroups
     .filter((ag) => (co.headcount[ag.id] ?? 0) > 0)
-    .map((ag) => `${co.headcount[ag.id]} ${ag.name}`)
+    .map((ag) => {
+      const n = co.headcount[ag.id] ?? 0;
+      return `${n} ${pluralizeAgeGroup(ag.name, n, locale)}`;
+    })
     .join(" · ");
 
   const heroTotalCents = venuePkg ? venuePkg.packageTotalCents : co.totals.totalCents;
@@ -202,44 +206,46 @@ export default async function OfferDetailPage({
           </div>
 
           <div className="flex flex-col items-start sm:items-end gap-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge
-                tone={
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--muted)]">
+              <span
+                className={
                   co.offer.status === "booked"
-                    ? "ok"
+                    ? "text-[var(--ok)] font-medium"
                     : co.offer.status === "rejected"
-                      ? "danger"
-                      : "neutral"
+                      ? "text-[var(--danger)] font-medium"
+                      : ""
                 }
               >
                 {t.costs.statuses[co.offer.status]}
-              </Badge>
+              </span>
               {!isVenueOffer ? (
                 co.offer.venueOfferIds.length > 0 ? (
                   co.offer.venueOfferIds.map((vid) => {
                     const vName = venueNameById.get(vid);
                     if (!vName) return null;
                     return (
-                      <Link key={vid} href={`/p/${id}/offers/${vid}`}>
-                        <Badge tone="warn">
-                          <Building2 className="h-3 w-3" />
-                          {vName}
-                        </Badge>
+                      <Link
+                        key={vid}
+                        href={`/p/${id}/offers/${vid}`}
+                        className="inline-flex items-center gap-1 hover:text-[var(--foreground)] transition-colors"
+                      >
+                        · <Building2 className="h-3 w-3 shrink-0" />
+                        <span>{vName}</span>
                       </Link>
                     );
                   })
                 ) : null
               ) : null}
               {co.offer.rating ? (
-                <Badge tone="warn">
-                  <Star className="h-3 w-3 fill-current" />
+                <span className="inline-flex items-center gap-0.5 tabular">
+                  · <Star className="h-3 w-3 fill-[var(--warn)] text-[var(--warn)]" />{" "}
                   {co.offer.rating}/5
-                </Badge>
+                </span>
               ) : null}
               {co.offer.capacity ? (
-                <Badge tone={co.totals.overCapacity ? "danger" : "neutral"}>
-                  max. {co.offer.capacity}
-                </Badge>
+                <span className={co.totals.overCapacity ? "text-[var(--danger)] font-medium" : ""}>
+                  · max. {co.offer.capacity}
+                </span>
               ) : null}
             </div>
 

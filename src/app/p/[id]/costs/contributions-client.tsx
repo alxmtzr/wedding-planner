@@ -8,6 +8,7 @@ import {
   toggleContributionReceivedAction,
   updateContributionAction,
 } from "@/app/actions";
+import { MotionCollapse } from "@/components/motion-primitives";
 import { Sheet } from "@/components/sheet";
 import { SwipeToDelete } from "@/components/swipe-to-delete";
 import { Badge, Button, Card, Input, Textarea } from "@/components/ui";
@@ -51,6 +52,7 @@ function ContributionFormSheet({
     existing ? String(existing.amountCents / 100) : "",
   );
   const [adultsOnly, setAdultsOnly] = useState(existing ? existing.adultsOnly : true);
+  const [showNotes, setShowNotes] = useState(Boolean(existing?.notes));
   const [deleting, startDelete] = useTransition();
 
   const presets = Object.values(t.costs.contributionPresets);
@@ -62,6 +64,7 @@ function ContributionFormSheet({
       setLabel(existing?.label ?? "");
       setAmountInput(existing ? String(existing.amountCents / 100) : "");
       setAdultsOnly(existing ? existing.adultsOnly : true);
+      setShowNotes(Boolean(existing?.notes));
     }
     setOpen(nextOpen);
   };
@@ -121,7 +124,7 @@ function ContributionFormSheet({
         </div>
 
         {!existing ? (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-nowrap gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1">
             {presets.map((preset) => (
               <button
                 key={preset}
@@ -130,7 +133,7 @@ function ContributionFormSheet({
                   setKind("flat");
                   setLabel(preset);
                 }}
-                className="pressable px-3 py-1 rounded-full btn-secondary-glass hover:border-[var(--accent)]/40 hover:text-[var(--accent)] text-xs font-medium cursor-pointer"
+                className="pressable shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full btn-secondary-glass hover:border-[var(--accent)]/40 hover:text-[var(--accent)] text-xs font-medium cursor-pointer"
               >
                 + {preset}
               </button>
@@ -144,7 +147,7 @@ function ContributionFormSheet({
                 setLabel(t.costs.contributionPerGuestPreset);
                 if (!amountInput) setAmountInput("50");
               }}
-              className="pressable px-3 py-1 rounded-full bg-[var(--ok)]/10 border border-[var(--ok)]/25 text-[var(--ok)] hover:bg-[var(--ok)]/16 text-xs font-medium cursor-pointer"
+              className="pressable shrink-0 whitespace-nowrap px-3 py-1.5 rounded-full bg-[var(--ok)]/10 border border-[var(--ok)]/25 text-[var(--ok)] hover:bg-[var(--ok)]/16 text-xs font-medium cursor-pointer"
             >
               + {t.costs.contributionPerGuestPreset}
             </button>
@@ -220,12 +223,23 @@ function ContributionFormSheet({
           <span>{t.costs.contributionReceived}</span>
         </label>
 
-        <Textarea
-          name="notes"
-          rows={2}
-          label={t.common.notes}
-          defaultValue={existing?.notes ?? ""}
-        />
+        {!showNotes ? (
+          <button
+            type="button"
+            onClick={() => setShowNotes(true)}
+            className="text-xs font-medium text-[var(--muted)] hover:text-[var(--foreground)] cursor-pointer"
+          >
+            + {t.common.notes}
+          </button>
+        ) : null}
+        <MotionCollapse open={showNotes} keepMounted>
+          <Textarea
+            name="notes"
+            rows={2}
+            label={t.common.notes}
+            defaultValue={existing?.notes ?? ""}
+          />
+        </MotionCollapse>
 
         <div
           className={`flex items-center pt-2 ${

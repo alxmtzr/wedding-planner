@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertOctagon, Sliders } from "lucide-react";
+import { AlertOctagon, ChevronRight, Sliders, UserCog } from "lucide-react";
 import { updateProjectAction } from "@/app/actions";
 import { Button, Card, Input, SectionHeader, Select } from "@/components/ui";
 import { getServerI18n } from "@/i18n/server";
@@ -127,6 +128,26 @@ export default async function ProjectSettingsPage({
           locale={locale}
           t={t}
         />
+
+        {/* Account, Language & Backup Link */}
+        <Link href="/settings" className="block">
+          <Card interactive className="p-4 sm:p-5 flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-3 min-w-0">
+              <span className="h-8 w-8 rounded-xl bg-[var(--surface-subtle)] text-[var(--foreground)] inline-flex items-center justify-center shrink-0">
+                <UserCog className="h-4 w-4" />
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium truncate">
+                  {t.settings.accountTitle}
+                </span>
+                <span className="block text-xs text-[var(--muted)] truncate">
+                  {t.settings.profileSection}
+                </span>
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 text-[var(--muted)] shrink-0" />
+          </Card>
+        </Link>
 
         {/* Danger zone */}
         <Card className="p-4 sm:p-6 flex flex-wrap items-center justify-between gap-3 border-[var(--danger)]/20">

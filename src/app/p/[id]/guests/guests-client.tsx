@@ -43,6 +43,7 @@ import {
   Users,
 } from "lucide-react";
 import React, { useId, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 import {
   assignGuestsGroupAction,
   createGuestAction,
@@ -67,6 +68,7 @@ import {
   Select,
   Textarea,
 } from "@/components/ui";
+import { pluralizeAgeGroup } from "@/domain/dates";
 import {
   filterGuests,
   groupGuests,
@@ -485,7 +487,7 @@ function MobileRsvpPill({
           align="end"
           sideOffset={6}
           collisionPadding={12}
-          className="popover-content liquid-glass z-50 min-w-36 rounded-2xl p-1.5 shadow-xl focus:outline-none"
+          className="popover-content surface-popover z-50 min-w-36 rounded-2xl p-1.5 focus:outline-none"
         >
           {(["yes", "pending", "no"] as Rsvp[]).map((state) => {
             const active = rsvp === state;
@@ -923,13 +925,30 @@ export function GuestsClient({
   ) => {
     const initials = `${g.firstName.charAt(0)}${g.lastName.charAt(0)}`.toUpperCase() || "•";
     const isNonDefaultAge = g.ageGroupId !== defaultAdultGroupId;
-    const subMeta = [g.householdName, g.allergies, g.notes].filter(Boolean).join(" · ");
+    const subMeta = [
+      isNonDefaultAge ? (groupNameById.get(g.ageGroupId) ?? "") : null,
+      showGroupBadge && g.groupName ? g.groupName : null,
+      g.meal !== "unknown" ? t.guests.meals[g.meal] : null,
+      g.glutenFree ? t.guests.glutenFree : null,
+      g.householdName,
+      g.allergies,
+      g.notes,
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
     return (
       <SwipeToDelete
         deleteLabel={t.common.delete}
         ariaLabel={`${t.common.delete} ${g.firstName} ${g.lastName}`.trim()}
+        rightLabel={t.guests.rsvps.yes}
         disabled={pending || selecting || Boolean(activeDragId)}
+        onSwipeRight={() =>
+          startTransition(async () => {
+            await quickGuestRsvpAction(projectId, g.id, "yes");
+            toast.success(`${g.firstName}: ${t.guests.rsvps.yes}`);
+          })
+        }
         onDelete={() =>
           startTransition(async () => {
             setOptimisticGuests(optimisticGuests.filter((x) => x.id !== g.id));
@@ -971,22 +990,6 @@ export function GuestsClient({
                   <span className="text-sm font-medium tracking-tight group-hover:text-[var(--accent)] transition-colors truncate">
                     {g.firstName} {g.lastName}
                   </span>
-                  {isNonDefaultAge ? (
-                    <Badge>{groupNameById.get(g.ageGroupId) ?? ""}</Badge>
-                  ) : null}
-                  {showGroupBadge && g.groupName ? (
-                    <Badge tone="accent">{g.groupName}</Badge>
-                  ) : null}
-                  {g.meal !== "unknown" ? (
-                    <Badge
-                      tone={
-                        g.meal === "vegan" || g.meal === "vegetarian" ? "ok" : "neutral"
-                      }
-                    >
-                      {t.guests.meals[g.meal]}
-                    </Badge>
-                  ) : null}
-                  {g.glutenFree ? <Badge tone="warn">{t.guests.glutenFree}</Badge> : null}
                 </div>
                 {subMeta ? (
                   <p className="text-[11px] text-[var(--muted)] truncate mt-0.5">
@@ -1076,7 +1079,7 @@ export function GuestsClient({
                   align="end"
                   sideOffset={8}
                   collisionPadding={16}
-                  className="popover-content liquid-glass z-50 w-56 rounded-2xl p-1.5 shadow-xl text-xs focus:outline-none"
+                  className="popover-content surface-popover z-50 w-56 rounded-2xl p-1.5 text-xs focus:outline-none"
                 >
                   <button
                     type="button"
@@ -1200,7 +1203,9 @@ export function GuestsClient({
 
           {nonZeroAges.length > 0 ? (
             <p className="text-xs text-[var(--muted)] tabular">
-              {nonZeroAges.map((a) => `${a.count} ${a.name}`).join(" · ")}
+              {nonZeroAges
+                .map((a) => `${a.count} ${pluralizeAgeGroup(a.name, a.count)}`)
+                .join(" · ")}
             </p>
           ) : null}
         </div>
@@ -1668,7 +1673,7 @@ export function GuestsClient({
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
+                  variant="secondary"
                   disabled={pending}
                   onClick={() =>
                     startTransition(() => householdRsvpAction(projectId, hh.id, "no"))

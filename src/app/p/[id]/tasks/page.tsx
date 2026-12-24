@@ -25,7 +25,7 @@ export default async function TasksPage({
   const project = getProject(db, id);
   if (!project) notFound();
 
-  const { t } = await getServerI18n();
+  const { locale, t } = await getServerI18n();
   const users = listUsers(db);
   const userNameById = new Map(users.map((u) => [u.id, u.displayName]));
   const today = todayIso();
@@ -59,12 +59,12 @@ export default async function TasksPage({
                 <span className="hidden sm:inline">{t.tasks.applyTemplate}</span>
               </Button>
             </form>
-            <NewTaskSheet projectId={id} users={userOptions} t={t} />
+            <NewTaskSheet projectId={id} users={userOptions} locale={locale} t={t} />
           </div>
         }
       />
 
-      <TasksClient projectId={id} tasks={views} users={userOptions} t={t} />
+      <TasksClient projectId={id} tasks={views} users={userOptions} locale={locale} t={t} />
     </div>
   );
 }

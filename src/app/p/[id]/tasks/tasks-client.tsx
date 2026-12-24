@@ -2,6 +2,7 @@
 
 import { ChevronDown, ListChecks, Plus, Search, Trash2, X } from "lucide-react";
 import { useMemo, useOptimistic, useState, useTransition } from "react";
+import { toast } from "sonner";
 import {
   applyTaskTemplateAction,
   createTaskAction,
@@ -17,8 +18,9 @@ import { Sheet } from "@/components/sheet";
 import { SortableList } from "@/components/sortable-list";
 import { SwipeToDelete } from "@/components/swipe-to-delete";
 import { Badge, Button, Card, Input, Select, Textarea } from "@/components/ui";
+import { formatShortDate } from "@/domain/dates";
 import type { TaskBucket } from "@/domain/schedule";
-import type { Dictionary } from "@/i18n";
+import type { Dictionary, Locale } from "@/i18n";
 
 export interface TaskView {
   id: string;
@@ -39,24 +41,42 @@ function TaskFormSheet({
   projectId,
   users,
   existing,
+  locale,
   t,
   trigger,
 }: {
   projectId: string;
   users: { id: string; displayName: string }[];
   existing?: TaskView;
+  locale: Locale;
   t: Dictionary;
   trigger: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [sessionKey, setSessionKey] = useState(0);
+  const [dueMode, setDueMode] = useState<"fixed" | "relative">(
+    existing?.relativeOffsetDays !== null &&
+      existing?.relativeOffsetDays !== undefined &&
+      !existing?.dueDate
+      ? "relative"
+      : "fixed",
+  );
   const [deleting, startDelete] = useTransition();
 
   return (
     <Sheet
       open={open}
       onOpenChange={(nextOpen) => {
-        if (nextOpen) setSessionKey((k) => k + 1);
+        if (nextOpen) {
+          setSessionKey((k) => k + 1);
+          setDueMode(
+            existing?.relativeOffsetDays !== null &&
+              existing?.relativeOffsetDays !== undefined &&
+              !existing?.dueDate
+              ? "relative"
+              : "fixed",
+          );
+        }
         setOpen(nextOpen);
       }}
       title={existing ? t.tasks.editTask : t.tasks.addTask}
@@ -81,44 +101,64 @@ function TaskFormSheet({
           defaultValue={existing?.title ?? ""}
           required
         />
-        <div className="grid sm:grid-cols-2 gap-3">
-          <Input
-            name="dueDate"
-            type="date"
-            label={t.tasks.explicitDueDate}
-            defaultValue={existing?.dueDate ?? ""}
+        <div className="space-y-2.5">
+          <SegmentedControl<"fixed" | "relative">
+            value={dueMode}
+            onChange={setDueMode}
+            options={[
+              { key: "fixed", label: locale === "de" ? "Festes Datum" : "Fixed date" },
+              {
+                key: "relative",
+                label: locale === "de" ? "Relativ zur Hochzeit" : "Relative to wedding",
+              },
+            ]}
           />
-          <ComboSelect
-            name="relativeOffsetDays"
-            label={t.pickers.offsetLabel}
-            options={Object.entries(t.pickers.offsets).map(([value, label]) => ({
-              value,
-              label,
-            }))}
-            defaultValue={
-              existing?.relativeOffsetDays !== null &&
-              existing?.relativeOffsetDays !== undefined
-                ? String(existing.relativeOffsetDays)
-                : ""
-            }
-            emptyLabel={t.pickers.offsetNone}
-            newLabel={t.pickers.offsetCustom}
-            newPlaceholder={t.pickers.offsetCustomPlaceholder}
-            newInputType="number"
-          />
+          {dueMode === "fixed" ? (
+            <>
+              <input type="hidden" name="relativeOffsetDays" value="" />
+              <Input
+                name="dueDate"
+                type="date"
+                defaultValue={existing?.dueDate ?? ""}
+              />
+            </>
+          ) : (
+            <>
+              <input type="hidden" name="dueDate" value="" />
+              <ComboSelect
+                name="relativeOffsetDays"
+                options={Object.entries(t.pickers.offsets).map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
+                defaultValue={
+                  existing?.relativeOffsetDays !== null &&
+                  existing?.relativeOffsetDays !== undefined
+                    ? String(existing.relativeOffsetDays)
+                    : ""
+                }
+                emptyLabel={t.pickers.offsetNone}
+                newLabel={t.pickers.offsetCustom}
+                newPlaceholder={t.pickers.offsetCustomPlaceholder}
+                newInputType="number"
+              />
+            </>
+          )}
         </div>
-        <Select
-          name="assigneeId"
-          label={t.tasks.assignee}
-          defaultValue={existing?.assigneeId ?? ""}
-        >
-          <option value="">{t.tasks.unassigned}</option>
-          {users.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.displayName}
-            </option>
-          ))}
-        </Select>
+        {users.length > 1 ? (
+          <Select
+            name="assigneeId"
+            label={t.tasks.assignee}
+            defaultValue={existing?.assigneeId ?? ""}
+          >
+            <option value="">{t.tasks.unassigned}</option>
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.displayName}
+              </option>
+            ))}
+          </Select>
+        ) : null}
         <Textarea
           name="notes"
           rows={2}
@@ -158,16 +198,19 @@ function TaskFormSheet({
 export function NewTaskSheet({
   projectId,
   users,
+  locale,
   t,
 }: {
   projectId: string;
   users: { id: string; displayName: string }[];
+  locale: Locale;
   t: Dictionary;
 }) {
   return (
     <TaskFormSheet
       projectId={projectId}
       users={users}
+      locale={locale}
       t={t}
       trigger={
         <Button size="sm">
@@ -183,11 +226,13 @@ export function TasksClient({
   projectId,
   tasks,
   users,
+  locale,
   t,
 }: {
   projectId: string;
   tasks: TaskView[];
   users: { id: string; displayName: string }[];
+  locale: Locale;
   t: Dictionary;
 }) {
   const [localTasks, setOptimisticTasks] = useOptimistic(tasks);
@@ -350,7 +395,7 @@ export function TasksClient({
             ) : null}
           </div>
 
-          {users.length > 0 ? (
+          {users.length > 1 ? (
             <select
               aria-label={t.tasks.assignee}
               value={assigneeFilter}
@@ -448,7 +493,15 @@ export function TasksClient({
                         <SwipeToDelete
                           deleteLabel={t.common.delete}
                           ariaLabel={`${t.common.delete} ${tk.title}`}
+                          rightLabel={t.tasks.buckets.done}
                           disabled={pending}
+                          onSwipeRight={() => {
+                            const nextDone = !tk.done;
+                            startTransition(async () => {
+                              await toggleTaskDoneAction(projectId, tk.id, nextDone);
+                              toast.success(nextDone ? t.tasks.buckets.done : t.tasks.filterOpen);
+                            });
+                          }}
                           onDelete={() => handleDeleteTask(tk.id)}
                         >
                           <div className="p-3.5 sm:p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 min-w-0 hover:bg-[var(--surface-subtle)]/45 transition-colors">
@@ -470,6 +523,7 @@ export function TasksClient({
                                 projectId={projectId}
                                 users={users}
                                 existing={tk}
+                                locale={locale}
                                 t={t}
                                 trigger={
                                   <button
@@ -506,7 +560,7 @@ export function TasksClient({
                                           : "neutral"
                                     }
                                   >
-                                    {tk.effectiveDue}
+                                    {formatShortDate(tk.effectiveDue, locale)}
                                   </Badge>
                                 ) : null}
                               </div>

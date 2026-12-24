@@ -3,6 +3,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import { Check, Copy, Download, FileSpreadsheet, FileText } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { Sheet } from "@/components/sheet";
 import { Button, Textarea } from "@/components/ui";
 import type { Dictionary } from "@/i18n";
@@ -88,10 +89,11 @@ export function OfferExportMenu({
     const ok = copyTextToClipboardSync(activeTxt, container);
     if (ok) {
       setCopied(true);
+      toast.success(t.costs.exportCopied);
       setTimeout(() => {
         setCopied(false);
         setOpen(false);
-      }, 1000);
+      }, 650);
     } else {
       setOpen(false);
       setFallbackPreviewOpen(true);
@@ -130,7 +132,7 @@ export function OfferExportMenu({
             align="end"
             sideOffset={8}
             collisionPadding={16}
-            className="popover-content liquid-glass z-50 w-64 rounded-2xl p-2 shadow-xl text-xs focus:outline-none"
+            className="popover-content surface-popover z-50 w-64 rounded-2xl p-2 text-xs focus:outline-none"
           >
             <a
               href={xlsxHref}

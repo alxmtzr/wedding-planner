@@ -275,81 +275,8 @@ export default async function CostsOverviewPage({
     .filter((u) => u.remainingCents > 0);
 
   return (
-    <div className="space-y-5 min-w-0">
+    <div className="space-y-4 min-w-0">
       <SectionHeader title={t.costs.title} />
-
-      {/* Calm, compact Budget KPI summary bar */}
-      <Card className="p-4 sm:p-5 space-y-3.5">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-[var(--muted)] truncate">
-              {t.dashboard.planned}
-            </p>
-            <p className="text-xl sm:text-2xl font-semibold tracking-tight tabular mt-1 truncate">
-              {formatMoney(snap.budget.plannedCents, locale, false)}
-            </p>
-            {snap.budget.totalBudgetCents !== null ? (
-              <p className="text-[11px] text-[var(--muted)] tabular truncate">
-                {t.dashboard.budgetLimit}: {formatMoney(snap.budget.totalBudgetCents, locale, false)}
-              </p>
-            ) : null}
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-[var(--muted)] truncate">
-              {t.dashboard.booked}
-            </p>
-            <p className="text-xl sm:text-2xl font-semibold tracking-tight tabular mt-1 truncate">
-              {formatMoney(snap.budget.bookedCents, locale, false)}
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-[var(--muted)] truncate">
-              {t.dashboard.paid}
-            </p>
-            <p className="text-xl sm:text-2xl font-semibold tracking-tight tabular text-[var(--ok)] mt-1 truncate">
-              {formatMoney(snap.budget.paidCents, locale, false)}
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-[var(--muted)] truncate">
-              {t.dashboard.open}
-            </p>
-            <p className="text-xl sm:text-2xl font-semibold tracking-tight tabular mt-1 truncate">
-              {formatMoney(snap.budget.openCents, locale, false)}
-            </p>
-          </div>
-        </div>
-
-        {snap.budget.contributionsCents > 0 ? (
-          <div className="pt-2 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-medium text-[var(--muted)]">
-              {t.dashboard.netPlanned}
-            </span>
-            <span className="tabular font-semibold text-[var(--ok)]">
-              {formatMoney(snap.budget.netPlannedCents, locale, false)}{" "}
-              <span className="font-normal text-[var(--muted)]">
-                ({formatMoney(snap.budget.plannedCents, locale, false)} −{" "}
-                {formatMoney(snap.budget.contributionsCents, locale, false)})
-              </span>
-            </span>
-          </div>
-        ) : null}
-
-        {overallPct !== null ? (
-          <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
-            <MotionBar
-              pct={overallPct}
-              className={
-                snap.budget.state === "over"
-                  ? "bg-[var(--danger)]"
-                  : snap.budget.state === "warning"
-                    ? "bg-[var(--warn)]"
-                    : "bg-[var(--accent)]"
-              }
-            />
-          </div>
-        ) : null}
-      </Card>
 
       {snap.budget.overlaps.length > 0 ? (
         <Card className="p-3.5 flex items-center gap-2.5 text-xs text-[var(--warn)] border-[var(--warn)]/30">
@@ -368,22 +295,103 @@ export default async function CostsOverviewPage({
         t={t}
         expensesView={
           <div className="space-y-6 min-w-0">
-            {/* 1. Primary Location-Centric Hub & Side-by-Side Comparison */}
+            {/* Contextual Hero Budget Summary (only 3 core KPIs; hides Gebucht when 0 €) */}
+            <Card className="p-4 sm:p-5 space-y-3.5">
+              <div
+                className={`grid gap-4 ${
+                  snap.budget.bookedCents > 0
+                    ? "grid-cols-2 sm:grid-cols-4"
+                    : "grid-cols-3"
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-[var(--muted)] truncate">
+                    {t.dashboard.planned}
+                  </p>
+                  <p className="text-xl sm:text-2xl font-semibold tracking-tight tabular mt-1 truncate">
+                    {formatMoney(snap.budget.plannedCents, locale, false)}
+                  </p>
+                  {snap.budget.totalBudgetCents !== null ? (
+                    <p className="text-[11px] text-[var(--muted)] tabular truncate">
+                      {t.dashboard.budgetLimit}: {formatMoney(snap.budget.totalBudgetCents, locale, false)}
+                    </p>
+                  ) : null}
+                </div>
+                {snap.budget.bookedCents > 0 ? (
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[var(--muted)] truncate">
+                      {t.dashboard.booked}
+                    </p>
+                    <p className="text-xl sm:text-2xl font-semibold tracking-tight tabular mt-1 truncate">
+                      {formatMoney(snap.budget.bookedCents, locale, false)}
+                    </p>
+                  </div>
+                ) : null}
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-[var(--muted)] truncate">
+                    {t.dashboard.paid}
+                  </p>
+                  <p className="text-xl sm:text-2xl font-semibold tracking-tight tabular text-[var(--ok)] mt-1 truncate">
+                    {formatMoney(snap.budget.paidCents, locale, false)}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-[var(--muted)] truncate">
+                    {t.dashboard.open}
+                  </p>
+                  <p className="text-xl sm:text-2xl font-semibold tracking-tight tabular mt-1 truncate">
+                    {formatMoney(snap.budget.openCents, locale, false)}
+                  </p>
+                </div>
+              </div>
+
+              {snap.budget.contributionsCents > 0 ? (
+                <div className="pt-2 hairline-t flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-[var(--muted)]">
+                    {t.dashboard.netPlanned}
+                  </span>
+                  <span className="tabular font-semibold text-[var(--ok)]">
+                    {formatMoney(snap.budget.netPlannedCents, locale, false)}{" "}
+                    <span className="font-normal text-[var(--muted)]">
+                      ({formatMoney(snap.budget.plannedCents, locale, false)} −{" "}
+                      {formatMoney(snap.budget.contributionsCents, locale, false)})
+                    </span>
+                  </span>
+                </div>
+              ) : null}
+
+              {overallPct !== null ? (
+                <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
+                  <MotionBar
+                    pct={overallPct}
+                    className={
+                      snap.budget.state === "over"
+                        ? "bg-[var(--danger)]"
+                        : snap.budget.state === "warning"
+                          ? "bg-[var(--warn)]"
+                          : "bg-[var(--accent)]"
+                    }
+                  />
+                </div>
+              ) : null}
+            </Card>
+
+            {/* 1. Primary Location Snap-Carousel & Side-by-Side Comparison */}
             {venueCatId ? (
               <section className="space-y-3.5 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <Link
                     href={`/p/${id}/costs/${venueCatId}`}
-                    className="text-base font-semibold tracking-tight inline-flex items-center gap-2 hover:text-[var(--accent)] transition-colors"
+                    className="text-base font-semibold tracking-tight inline-flex items-center gap-2 hover:opacity-75 transition-opacity"
                   >
-                    <Building2 className="h-4 w-4 text-[var(--accent)] shrink-0" />
+                    <Building2 className="h-4 w-4 opacity-70 shrink-0" />
                     <span>{t.costs.tabLocations}</span>
                   </Link>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {venueSummaryItems.length >= 2 ? (
                       <Link
                         href={`/p/${id}/costs/compare?categoryId=${venueCatId}`}
-                        className="pressable min-h-9 px-3.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[var(--accent)]/16"
+                        className="pressable min-h-9 px-3.5 rounded-full btn-secondary-glass text-xs font-semibold inline-flex items-center gap-1.5"
                       >
                         <Columns2 className="h-3.5 w-3.5 shrink-0" />
                         <span>{t.costs.compareLocations}</span>
@@ -404,6 +412,7 @@ export default async function CostsOverviewPage({
                   isVenueCategory
                   offers={venueSummaryItems}
                   hideCompareToolbar
+                  carousel
                   locale={locale}
                   t={t}
                 />

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Toaster } from "sonner";
 import { DynamicAppIcon } from "@/components/dynamic-app-icon";
 import { MotionProvider } from "@/components/motion-provider";
 import { PullToRefresh } from "@/components/pull-to-refresh";
@@ -90,6 +91,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <DynamicAppIcon />
           <PullToRefresh />
           {children}
+          <Toaster
+            position="top-center"
+            toastOptions={{
+              className:
+                "!rounded-full !bg-[var(--cta-bg)] !text-[var(--cta-fg)] !border-none !shadow-lg !text-xs !font-medium !px-4 !py-2.5",
+            }}
+          />
         </MotionProvider>
       </body>
     </html>

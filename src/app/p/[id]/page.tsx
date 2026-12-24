@@ -3,15 +3,13 @@ import { notFound } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
-  Calendar,
   CheckCircle2,
-  Clock,
-  CreditCard,
-  MapPin,
-  Users,
+  Scale,
 } from "lucide-react";
+import { DashboardTaskRow } from "@/components/dashboard-task-toggle";
 import { MotionRing } from "@/components/motion-primitives";
 import { Badge, Card, SectionHeader } from "@/components/ui";
+import { formatShortDate } from "@/domain/dates";
 import { formatMoney } from "@/domain/money";
 import { tr } from "@/i18n";
 import { getServerI18n } from "@/i18n/server";
@@ -62,60 +60,42 @@ export default async function ProjectDashboardPage({
 
   const catNameById = new Map(snap.categories.map((c) => [c.id, c.name]));
 
+  const countdownLabel =
+    snap.countdownDays === null
+      ? t.dashboard.dateNotSet
+      : snap.countdownDays === 0
+        ? t.projects.todayWedding
+        : snap.countdownDays > 0
+          ? tr(t.projects.daysLeft, { days: snap.countdownDays })
+          : tr(t.projects.daysAgo, { days: Math.abs(snap.countdownDays) });
+
+  const headerSubtitle = [
+    project.weddingDate ? formatShortDate(project.weddingDate, locale, true) : null,
+    project.venueCity || null,
+    countdownLabel,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const hasSettlement =
+    Boolean(settlement.debtor && settlement.creditor) && settlement.settlementCents > 0;
+
   return (
-    <div className="space-y-6 min-w-0">
-      <SectionHeader
-        title={couple || project.name}
-        subtitle={
-          [project.weddingDate, project.venueCity].filter(Boolean).join(" · ") ||
-          t.dashboard.dateNotSet
-        }
-      />
+    <div className="space-y-4 min-w-0">
+      <SectionHeader title={couple || project.name} subtitle={headerSubtitle} />
 
-      {/* Top Bento KPI Cards — Trade Republic-inspired clean hierarchy */}
-      <div className="stagger-children grid gap-3.5 md:grid-cols-3">
-        {/* Countdown Card */}
-        <Link href={`/p/${id}/settings`} className="block min-w-0">
-          <Card interactive className="p-5 h-full flex flex-col justify-between gap-4">
-            <div className="flex items-center justify-between text-xs font-medium text-[var(--muted)]">
-              <span>{t.dashboard.countdownTitle}</span>
-              <Calendar className="h-3.5 w-3.5 opacity-60 shrink-0" />
-            </div>
-            <div>
-              {snap.countdownDays !== null ? (
-                <>
-                  <p className="text-[40px] leading-none font-semibold tracking-[-0.032em] tabular">
-                    {Math.max(0, snap.countdownDays)}
-                  </p>
-                  <p className="text-xs text-[var(--muted)] mt-1.5">
-                    {snap.countdownDays === 0
-                      ? t.projects.todayWedding
-                      : t.dashboard.daysRemaining}
-                  </p>
-                </>
-              ) : (
-                <p className="text-sm text-[var(--muted)]">{t.dashboard.dateNotSet}</p>
-              )}
-            </div>
-            {project.venueCity ? (
-              <p className="text-xs text-[var(--muted)] inline-flex items-center gap-1.5 truncate">
-                <MapPin className="h-3.5 w-3.5 opacity-60 shrink-0" />
-                <span className="truncate">{project.venueCity}</span>
-              </p>
-            ) : (
-              <span className="h-4" />
-            )}
-          </Card>
-        </Link>
-
-        {/* Budget Ring Card */}
-        <Card interactive className="p-5 h-full flex items-center justify-between gap-3">
+      {/* 1. Trade-Republic-Style Hero Budget Card */}
+      <Card interactive className="p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-4">
           <div className="space-y-2 min-w-0 flex-1">
-            <Link href={`/p/${id}/costs`} className="block text-xs font-medium text-[var(--muted)] truncate hover:text-[var(--accent)]">
+            <Link
+              href={`/p/${id}/costs`}
+              className="block text-xs font-medium text-[var(--muted)] truncate hover:text-[var(--foreground)]"
+            >
               {t.dashboard.budgetTitle}
             </Link>
             <Link href={`/p/${id}/costs`} className="block space-y-2 min-w-0">
-              <p className="text-[26px] leading-tight font-semibold tracking-[-0.024em] tabular truncate">
+              <p className="text-[34px] sm:text-[38px] leading-none font-semibold tracking-[-0.032em] tabular truncate">
                 {formatMoney(effectivePlanned, locale, false)}
               </p>
               <div className="text-xs text-[var(--muted)] space-y-0.5 tabular">
@@ -127,9 +107,11 @@ export default async function ProjectDashboardPage({
                   </p>
                 ) : null}
                 <p className="truncate">
-                  {t.dashboard.booked}: {formatMoney(budget.bookedCents, locale, false)}
-                </p>
-                <p className="truncate">
+                  {budget.bookedCents > 0 ? (
+                    <>
+                      {t.dashboard.booked}: {formatMoney(budget.bookedCents, locale, false)} ·{" "}
+                    </>
+                  ) : null}
                   {t.dashboard.paid}:{" "}
                   <span className="text-[var(--ok)] font-medium">
                     {formatMoney(budget.paidCents, locale, false)}
@@ -153,7 +135,7 @@ export default async function ProjectDashboardPage({
           {budget.totalBudgetCents && budget.totalBudgetCents > 0 ? (
             <Link
               href={`/p/${id}/costs`}
-              className="relative shrink-0 h-21 w-21 sm:h-23 sm:w-23 flex items-center justify-center"
+              className="relative shrink-0 h-22 w-22 sm:h-24 sm:w-24 flex items-center justify-center"
             >
               <svg className="h-full w-full -rotate-90" viewBox="0 0 88 88">
                 <circle
@@ -175,60 +157,47 @@ export default async function ProjectDashboardPage({
               </span>
             </Link>
           ) : null}
-        </Card>
+        </div>
 
-        {/* Guests Summary Card */}
-        <Card interactive className="p-5 h-full flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between text-xs font-medium text-[var(--muted)]">
-            <Link href={`/p/${id}/guests`} className="truncate hover:text-[var(--foreground)]">
-              {t.dashboard.guestsTitle}
-            </Link>
-            <Users className="h-3.5 w-3.5 opacity-60 shrink-0" />
-          </div>
-          <Link href={`/p/${id}/guests`} className="block space-y-3">
-            <div>
-              <p className="text-[34px] leading-none font-semibold tracking-[-0.025em] tabular">
-                {guestSummary.expected}
-              </p>
-              <p className="text-xs text-[var(--muted)] mt-1.5">
-                {guestSummary.rsvp.yes} {t.dashboard.confirmed} ·{" "}
-                {guestSummary.rsvp.pending} {t.dashboard.pending} ·{" "}
-                {guestSummary.rsvp.no} {t.dashboard.declined}
-              </p>
-              {guestSummary.expected > 0 ? (
-                <p className="text-[11px] text-[var(--muted)] mt-1 tabular">
-                  {tr(t.guests.brideSideCount, { count: guestSummary.expectedBySide.bride })} ·{" "}
-                  {tr(t.guests.groomSideCount, { count: guestSummary.expectedBySide.groom })}
-                  {guestSummary.expectedBySide.both > 0
-                    ? ` · ${tr(t.guests.bothSideCount, { count: guestSummary.expectedBySide.both })}`
-                    : ""}
-                </p>
-              ) : null}
-            </div>
-            {totalInvited > 0 ? (
-              <div className="h-1.5 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden flex">
-                <div
-                  className="h-full bg-[var(--ok)] transition-all duration-500"
-                  style={{ width: `${yesPct}%` }}
-                />
-                <div
-                  className="h-full bg-[var(--warn)]/75 transition-all duration-500"
-                  style={{ width: `${pendingPct}%` }}
-                />
-              </div>
+        {hasSettlement || snap.upcomingPayments.length > 0 ? (
+          <div className="pt-3 hairline-t space-y-2">
+            {hasSettlement && settlement.debtor && settlement.creditor ? (
+              <Link
+                href={`/p/${id}/costs?tab=payments`}
+                className="flex items-center justify-between gap-2 text-xs font-medium hover:opacity-75 transition-opacity"
+              >
+                <span className="inline-flex items-center gap-1.5 text-[var(--muted)]">
+                  <Scale className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    {tr(t.dashboard.settlementBadge, {
+                      debtor: settlement.debtor === "bride" ? brideLabel : groomLabel,
+                      creditor: settlement.creditor === "bride" ? brideLabel : groomLabel,
+                      amount: formatMoney(settlement.settlementCents, locale, false),
+                    })}
+                  </span>
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 text-[var(--muted)] shrink-0" />
+              </Link>
             ) : null}
-            <p className="text-[11px] text-[var(--muted)] break-words">
-              {tr(t.dashboard.headcountBasis, {
-                count: snap.projectHeadcountTotal,
-                mode:
-                  project.headcountMode === "confirmed_only"
-                    ? t.dashboard.modeConfirmedOnly
-                    : t.dashboard.modeGuestList,
-              })}
-            </p>
-          </Link>
-        </Card>
-      </div>
+
+            {snap.upcomingPayments.slice(0, 2).map((pm) => (
+              <Link
+                key={pm.id}
+                href={`/p/${id}/offers/${pm.offerId}`}
+                className="flex items-center justify-between gap-2 text-xs hover:opacity-75 transition-opacity"
+              >
+                <span className="truncate text-[var(--muted)]">
+                  {pm.vendorName}: {pm.label} ·{" "}
+                  {pm.dueDate ? formatShortDate(pm.dueDate, locale) : ""}
+                </span>
+                <span className="font-semibold tabular shrink-0">
+                  {formatMoney(pm.amountCents, locale)}
+                </span>
+              </Link>
+            ))}
+          </div>
+        ) : null}
+      </Card>
 
       {budget.overlaps.length > 0 ? (
         <Card className="p-3.5 flex items-center gap-2.5 text-xs text-[var(--warn)]">
@@ -243,21 +212,57 @@ export default async function ProjectDashboardPage({
         </Card>
       ) : null}
 
-      {/* Upcoming Tasks & Upcoming Payments */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="p-5 space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2.5 min-w-0">
-              <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
-                <Clock className="h-3.5 w-3.5" />
-              </span>
-              <h2 className="text-sm font-semibold tracking-tight truncate">
-                {t.dashboard.upcomingTasks}
-              </h2>
+      {/* 2 & 3. Compact Guests + Actionable Tasks Bento */}
+      <div className="stagger-children grid gap-4 md:grid-cols-2">
+        <Card interactive className="p-5 flex flex-col justify-between gap-3.5">
+          <div className="flex items-center justify-between text-xs font-medium text-[var(--muted)]">
+            <Link href={`/p/${id}/guests`} className="truncate hover:text-[var(--foreground)]">
+              {t.dashboard.guestsTitle}
+            </Link>
+            <Link
+              href={`/p/${id}/guests`}
+              className="text-xs font-medium text-[var(--muted)] hover:text-[var(--foreground)] inline-flex items-center gap-1"
+            >
+              <span>{guestSummary.rsvp.yes} {t.dashboard.confirmed}</span>
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
+          <Link href={`/p/${id}/guests`} className="block space-y-2.5">
+            <div>
+              <p className="text-[32px] leading-none font-semibold tracking-[-0.025em] tabular">
+                {guestSummary.expected}
+              </p>
+              <p className="text-xs text-[var(--muted)] mt-1.5">
+                {guestSummary.rsvp.pending} {t.dashboard.pending} ·{" "}
+                {guestSummary.rsvp.no} {t.dashboard.declined}
+                {guestSummary.expected > 0
+                  ? ` · ${tr(t.guests.brideSideCount, { count: guestSummary.expectedBySide.bride })} · ${tr(t.guests.groomSideCount, { count: guestSummary.expectedBySide.groom })}`
+                  : ""}
+              </p>
             </div>
+            {totalInvited > 0 ? (
+              <div className="h-1.5 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden flex">
+                <div
+                  className="h-full bg-[var(--ok)] transition-all duration-500"
+                  style={{ width: `${yesPct}%` }}
+                />
+                <div
+                  className="h-full bg-[var(--warn)]/75 transition-all duration-500"
+                  style={{ width: `${pendingPct}%` }}
+                />
+              </div>
+            ) : null}
+          </Link>
+        </Card>
+
+        <Card className="p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-medium text-[var(--muted)] truncate">
+              {t.dashboard.upcomingTasks}
+            </h2>
             <Link
               href={`/p/${id}/tasks`}
-              className="pressable group text-xs font-medium text-[var(--accent)] inline-flex items-center gap-1 hover:underline shrink-0"
+              className="pressable group text-xs font-medium text-[var(--muted)] hover:text-[var(--foreground)] inline-flex items-center gap-1 shrink-0"
             >
               <span>
                 {tr(t.dashboard.openTasksCount, {
@@ -265,12 +270,12 @@ export default async function ProjectDashboardPage({
                   done: snap.doneTaskCount,
                 })}
               </span>
-              <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+              <ArrowRight className="h-3 w-3 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
           </div>
 
           {snap.upcomingTasks.length === 0 ? (
-            <p className="text-xs text-[var(--muted)] py-3 flex items-center gap-2">
+            <p className="text-xs text-[var(--muted)] py-2 flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-[var(--ok)] shrink-0" />
               <span>
                 {snap.openTaskCount === 0
@@ -281,72 +286,14 @@ export default async function ProjectDashboardPage({
           ) : (
             <div className="divide-y divide-[var(--separator)]">
               {snap.upcomingTasks.slice(0, 3).map((tk) => (
-                <Link
+                <DashboardTaskRow
                   key={tk.id}
-                  href={`/p/${id}/tasks`}
-                  className="pressable py-2.5 px-1.5 -mx-1.5 rounded-xl flex items-center justify-between gap-2 hover:bg-[var(--surface-subtle)]/70 min-w-0"
-                >
-                  <span className="text-sm truncate min-w-0">{tk.title}</span>
-                  <Badge tone={tk.overdue ? "danger" : "warn"} className="shrink-0">
-                    {tk.due}
-                  </Badge>
-                </Link>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        <Card className="p-5 space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2.5">
-              <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
-                <CreditCard className="h-3.5 w-3.5" />
-              </span>
-              <h2 className="text-sm font-semibold tracking-tight">
-                {t.dashboard.upcomingPayments}
-              </h2>
-            </div>
-            {settlement.debtor && settlement.creditor && settlement.settlementCents > 0 ? (
-              <Link
-                href={`/p/${id}/costs?tab=payments`}
-                className="text-xs font-medium text-[var(--accent)] hover:underline truncate"
-              >
-                {tr(t.dashboard.settlementBadge, {
-                  debtor: settlement.debtor === "bride" ? brideLabel : groomLabel,
-                  creditor: settlement.creditor === "bride" ? brideLabel : groomLabel,
-                  amount: formatMoney(settlement.settlementCents, locale, false),
-                })}
-              </Link>
-            ) : null}
-          </div>
-
-          {snap.upcomingPayments.length === 0 ? (
-            <p className="text-xs text-[var(--muted)] py-3">
-              {t.dashboard.noUpcomingPayments}
-            </p>
-          ) : (
-            <div className="divide-y divide-[var(--separator)]">
-              {snap.upcomingPayments.map((pm) => (
-                <Link
-                  key={pm.id}
-                  href={`/p/${id}/offers/${pm.offerId}`}
-                  className="pressable py-2.5 px-1.5 -mx-1.5 rounded-xl flex items-center justify-between gap-2 hover:bg-[var(--surface-subtle)]/70 min-w-0"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">
-                      {pm.vendorName}: {pm.label}
-                    </p>
-                    <p className="text-xs text-[var(--muted)]">{pm.dueDate}</p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {pm.overdue ? (
-                      <Badge tone="danger">{t.dashboard.overdue}</Badge>
-                    ) : null}
-                    <span className="text-sm font-semibold tabular">
-                      {formatMoney(pm.amountCents, locale)}
-                    </span>
-                  </div>
-                </Link>
+                  projectId={id}
+                  taskId={tk.id}
+                  title={tk.title}
+                  dueLabel={formatShortDate(tk.due, locale)}
+                  overdue={tk.overdue}
+                />
               ))}
             </div>
           )}
