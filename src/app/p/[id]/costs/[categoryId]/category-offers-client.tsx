@@ -270,6 +270,7 @@ export function CategoryOffersClient({
   venues = [],
   offers,
   hideCompareToolbar = false,
+  carousel = false,
   locale,
   t,
 }: {
@@ -279,6 +280,7 @@ export function CategoryOffersClient({
   venues?: VenueOption[];
   offers: OfferSummaryItem[];
   hideCompareToolbar?: boolean;
+  carousel?: boolean;
   locale: Locale;
   t: Dictionary;
 }) {
@@ -325,7 +327,13 @@ export function CategoryOffersClient({
           </div>
         </Card>
       ) : (
-        <div className="stagger-children grid gap-4 sm:grid-cols-2">
+        <div
+          className={
+            carousel
+              ? "snap-carousel no-scrollbar -mx-4 px-4 pb-1 sm:mx-0 sm:px-0 sm:grid sm:gap-4 sm:grid-cols-2 sm:overflow-visible"
+              : "stagger-children grid gap-4 sm:grid-cols-2"
+          }
+        >
           {offers.map((o) => {
             const active = isActiveOffer(o);
             const isChecked = checked.includes(o.id);
@@ -336,8 +344,8 @@ export function CategoryOffersClient({
                 key={o.id}
                 interactive
                 className={`p-5 sm:p-6 flex flex-col justify-between gap-4 ${
-                  active ? "border-[var(--foreground)]/30" : ""
-                }`}
+                  carousel ? "w-[84%] shrink-0 sm:w-auto" : ""
+                } ${active ? "border-[var(--foreground)]/30" : ""}`}
               >
                 <div className="space-y-2 min-w-0">
                   <div className="flex items-start justify-between gap-2 min-w-0">

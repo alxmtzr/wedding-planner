@@ -408,7 +408,7 @@ export const de = {
     dietaryLine: "{veg} vegetarisch · {vegan} vegan · {gf} glutenfrei · {unknown} Essen offen",
   },
   tasks: {
-    title: "Aufgaben & Checkliste",
+    title: "Aufgaben",
     subtitle: "Behaltet Fristen und Zuständigkeiten im Blick.",
     addTask: "Aufgabe hinzufügen",
     editTask: "Aufgabe bearbeiten",
@@ -446,7 +446,7 @@ export const de = {
     ageGroupGuestsCount: "{expected} erwartet · {confirmed} zugesagt",
     addAgeGroup: "Altersgruppe hinzufügen",
     plannedCount: "Planungszahl",
-    guestGroupsSection: "Vorkonfigurierte Gästegruppen",
+    guestGroupsSection: "Gästegruppen",
     editGuestGroup: "Gästegruppe bearbeiten",
     addGuestGroup: "Neue Gästegruppe",
     categoriesSection: "Kategorien & Einzelbudgets",

@@ -5,9 +5,11 @@ import { X } from "lucide-react";
 import React, { useRef, useState } from "react";
 
 /**
- * Native iOS 26 Sheet:
- * - On mobile (<640px): Bottom sheet with grabber pill & touch swipe-down-to-dismiss.
- * - On desktop (>=640px): Centered Liquid Glass modal dialog.
+ * Apple 2026 Sheet:
+ * - Solid, crisp surface (zero background text bleed-through).
+ * - On mobile (<640px): Bottom sheet with grabber pill & velocity-sensitive swipe-down-to-dismiss.
+ * - On desktop (>=640px): Centered modal dialog.
+ * - `onOpenAutoFocus` prevented so iOS never auto-jumps the viewport/keyboard on open.
  */
 export function Sheet({
   open,
@@ -31,41 +33,69 @@ export function Sheet({
   };
 
   const [dragY, setDragY] = useState(0);
+  const [dragging, setDragging] = useState(false);
   const startYRef = useRef<number | null>(null);
+  const lastYRef = useRef<number>(0);
+  const lastTimeRef = useRef<number>(0);
+  const velocityRef = useRef<number>(0);
 
   const onTouchStart = (e: React.TouchEvent) => {
     if (window.innerWidth >= 640) return;
-    startYRef.current = e.touches[0]?.clientY ?? null;
+    const y = e.touches[0]?.clientY ?? 0;
+    startYRef.current = y;
+    lastYRef.current = y;
+    lastTimeRef.current = performance.now();
+    velocityRef.current = 0;
+    setDragging(true);
   };
 
   const onTouchMove = (e: React.TouchEvent) => {
     if (startYRef.current === null) return;
-    const dy = (e.touches[0]?.clientY ?? startYRef.current) - startYRef.current;
-    if (dy > 0) setDragY(dy);
+    const y = e.touches[0]?.clientY ?? startYRef.current;
+    const now = performance.now();
+    const dt = Math.max(1, now - lastTimeRef.current);
+    velocityRef.current = (y - lastYRef.current) / dt;
+    lastYRef.current = y;
+    lastTimeRef.current = now;
+
+    const dy = y - startYRef.current;
+    // Slight rubber-band resistance if pulled upward
+    setDragY(dy > 0 ? dy : dy * 0.15);
   };
 
   const onTouchEnd = () => {
     if (startYRef.current === null) return;
-    if (dragY > 90) {
+    const shouldClose = dragY > 90 || velocityRef.current > 0.45;
+    startYRef.current = null;
+    setDragging(false);
+    setDragY(0);
+    if (shouldClose) {
       handleOpenChange(false);
     }
-    startYRef.current = null;
-    setDragY(0);
   };
+
+  const overlayOpacity =
+    dragY > 0 ? Math.max(0.15, 1 - dragY / 360) : undefined;
 
   return (
     <Dialog.Root open={resolvedOpen} onOpenChange={handleOpenChange}>
       {trigger ? <Dialog.Trigger asChild>{trigger}</Dialog.Trigger> : null}
       <Dialog.Portal>
-        <Dialog.Overlay className="sheet-overlay fixed inset-0 z-40 bg-black/38 backdrop-blur-[6px]" />
+        <Dialog.Overlay
+          style={overlayOpacity !== undefined ? { opacity: overlayOpacity } : undefined}
+          className="sheet-overlay fixed inset-0 z-40 bg-black/40 backdrop-blur-[4px] transition-opacity"
+        />
         <Dialog.Content
           onOpenAutoFocus={(e) => e.preventDefault()}
           style={
-            dragY > 0
-              ? { transform: `translateY(${dragY}px)`, transition: "none" }
+            dragY !== 0
+              ? {
+                  transform: `translateY(${dragY}px)`,
+                  transition: dragging ? "none" : "transform 280ms var(--ease-spring)",
+                }
               : undefined
           }
-          className="sheet-content liquid-glass fixed z-50 inset-x-0 bottom-0 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:max-w-lg max-h-[92dvh] sm:max-h-[88dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] p-5 pt-3 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 focus:outline-none"
+          className="sheet-content surface-sheet fixed z-50 inset-x-0 bottom-0 sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 w-full sm:max-w-lg max-h-[92dvh] sm:max-h-[88dvh] flex flex-col rounded-t-[28px] sm:rounded-[28px] p-5 pt-3 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 focus:outline-none"
         >
           <div
             onTouchStart={onTouchStart}

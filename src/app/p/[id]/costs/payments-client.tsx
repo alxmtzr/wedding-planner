@@ -14,6 +14,7 @@ import {
 } from "@/app/actions";
 import { SwipeToDelete } from "@/components/swipe-to-delete";
 import { Badge, Card } from "@/components/ui";
+import { formatShortDate } from "@/domain/dates";
 import { formatMoney } from "@/domain/money";
 import type { SettlementSummary } from "@/domain/settlement";
 import type { Payer } from "@/domain/types";
@@ -204,7 +205,7 @@ export function PaymentsClient({
                     </Link>
                     <p className="text-xs text-[var(--muted)] mt-0.5">
                       {pm.categoryName}
-                      {pm.dueDate ? ` · ${pm.dueDate}` : ""}
+                      {pm.dueDate ? ` · ${formatShortDate(pm.dueDate, locale)}` : ""}
                     </p>
                   </div>
 
@@ -348,7 +349,10 @@ export function PaymentsClient({
                       {pm.vendorName}: {pm.label}
                     </Link>
                     <p className="text-xs text-[var(--muted)] mt-0.5">
-                      {pm.categoryName} · {tr(t.costs.paidOn, { date: pm.paidAt ?? "" })}
+                      {pm.categoryName} ·{" "}
+                      {tr(t.costs.paidOn, {
+                        date: pm.paidAt ? formatShortDate(pm.paidAt, locale, true) : "",
+                      })}
                     </p>
                   </div>
 

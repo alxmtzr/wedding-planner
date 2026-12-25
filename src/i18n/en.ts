@@ -410,7 +410,7 @@ export const en: Dictionary = {
     dietaryLine: "{veg} vegetarian · {vegan} vegan · {gf} gluten-free · {unknown} meal unknown",
   },
   tasks: {
-    title: "Tasks & Checklist",
+    title: "Tasks",
     subtitle: "Keep track of deadlines and responsibilities.",
     addTask: "Add task",
     editTask: "Edit task",
@@ -448,7 +448,7 @@ export const en: Dictionary = {
     ageGroupGuestsCount: "{expected} expected · {confirmed} confirmed",
     addAgeGroup: "Add age group",
     plannedCount: "Planned count",
-    guestGroupsSection: "Preconfigured Guest Groups",
+    guestGroupsSection: "Guest groups",
     editGuestGroup: "Edit guest group",
     addGuestGroup: "New guest group",
     categoriesSection: "Categories & Category Budgets",

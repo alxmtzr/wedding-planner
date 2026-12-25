@@ -1,27 +1,32 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 
 const REVEAL_WIDTH = 88;
 const SNAP_THRESHOLD = 46;
+const RIGHT_TRIGGER = 72;
 const FULL_SWIPE_MIN = 165;
 
 /**
- * Native iOS-style swipe-left-to-delete list row wrapper.
- * - Swiping left >= 46px reveals a red "Delete" action button.
- * - Deep-swiping left (>= 58% of row width or >= 165px) deletes immediately on release.
+ * Native iOS-style bidirectional swipeable list row wrapper:
+ * - Swiping left >= 46px reveals a red "Delete" action button (deep swipe deletes immediately).
+ * - Optional `onSwipeRight`: swiping right >= 72px reveals a green quick-action (e.g. Done / Confirmed) and triggers on release.
  * - Vertical scrolling and @dnd-kit drag handles ([data-dnd-handle="true"]) remain untouched.
  */
 export function SwipeToDelete({
   onDelete,
   deleteLabel,
+  onSwipeRight,
+  rightLabel,
   ariaLabel,
   disabled = false,
   children,
 }: {
   onDelete: () => void;
   deleteLabel: string;
+  onSwipeRight?: () => void;
+  rightLabel?: string;
   ariaLabel?: string;
   disabled?: boolean;
   children: React.ReactNode;
@@ -82,7 +87,11 @@ export function SwipeToDelete({
     return true;
   };
 
-  const moveGesture = (clientX: number, clientY: number, cancelableEvent?: { preventDefault: () => void }) => {
+  const moveGesture = (
+    clientX: number,
+    clientY: number,
+    cancelableEvent?: { preventDefault: () => void },
+  ) => {
     const g = gestureRef.current;
     if (!g.active) return;
 
@@ -96,8 +105,7 @@ export function SwipeToDelete({
         g.active = false;
         return;
       }
-      // Only start horizontal swipe when swiping left, or swiping right while already open.
-      if (dx > 0 && g.baseOffset === 0) {
+      if (dx > 0 && g.baseOffset === 0 && !onSwipeRight) {
         g.lock = "y";
         g.active = false;
         return;
@@ -111,7 +119,8 @@ export function SwipeToDelete({
       cancelableEvent?.preventDefault();
       const width = containerRef.current?.offsetWidth ?? 320;
       const raw = g.baseOffset + dx;
-      const clamped = Math.min(0, Math.max(-width, raw));
+      const maxRight = onSwipeRight && g.baseOffset === 0 ? 116 : 0;
+      const clamped = Math.min(maxRight, Math.max(-width, raw));
       const fullLimit = Math.max(FULL_SWIPE_MIN, Math.round(width * 0.58));
       offsetRef.current = clamped;
       setOffset(clamped);
@@ -134,6 +143,12 @@ export function SwipeToDelete({
     const current = offsetRef.current;
     const width = containerRef.current?.offsetWidth ?? 320;
     const fullSwipeLimit = Math.max(FULL_SWIPE_MIN, Math.round(width * 0.58));
+
+    if (onSwipeRight && current >= RIGHT_TRIGGER) {
+      setOffset(0);
+      onSwipeRight();
+      return;
+    }
 
     if (current <= -fullSwipeLimit) {
       setOffset(-width);
@@ -193,7 +208,9 @@ export function SwipeToDelete({
     }
   };
 
-  const revealed = offset < -2;
+  const revealedLeft = offset < -2;
+  const revealedRight = offset > 2 && Boolean(onSwipeRight);
+  const rightArmed = offset >= RIGHT_TRIGGER;
 
   return (
     <div
@@ -202,10 +219,29 @@ export function SwipeToDelete({
       data-swipe-open={offset <= -SNAP_THRESHOLD ? "true" : "false"}
       className="relative overflow-hidden select-none sm:select-auto"
     >
+      {/* Positive green iOS swipe-right quick-action rail behind the row */}
+      {onSwipeRight ? (
+        <div
+          className={`absolute inset-y-0 left-0 flex items-center justify-start bg-[var(--ok)] text-white px-4 transition-opacity duration-150 ${
+            revealedRight ? "opacity-100" : "opacity-0 pointer-events-none"
+          }`}
+          style={{ width: Math.max(REVEAL_WIDTH, Math.ceil(offset)) }}
+        >
+          <span
+            className={`inline-flex items-center gap-1.5 font-semibold text-xs transition-transform duration-150 ${
+              rightArmed ? "scale-105" : "opacity-80"
+            }`}
+          >
+            <Check className="h-4 w-4 shrink-0" />
+            {rightLabel ? <span className="truncate">{rightLabel}</span> : null}
+          </span>
+        </div>
+      ) : null}
+
       {/* Destructive red iOS action rail behind the row */}
       <div
         className={`absolute inset-y-0 right-0 flex items-stretch justify-end bg-[var(--danger)] text-white transition-opacity duration-150 ${
-          revealed ? "opacity-100" : "opacity-0 pointer-events-none"
+          revealedLeft ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
         style={{ width: Math.max(REVEAL_WIDTH, Math.ceil(-offset)) }}
       >
@@ -242,7 +278,9 @@ export function SwipeToDelete({
             ? "none"
             : "transform 260ms cubic-bezier(0.32, 0.72, 0, 1)",
         }}
-        className={`relative z-10 ${revealed ? "bg-[var(--surface-solid)]" : ""}`}
+        className={`relative z-10 ${
+          revealedLeft || revealedRight ? "bg-[var(--surface-solid)]" : ""
+        }`}
       >
         {children}
       </div>

@@ -103,6 +103,39 @@ body {
   box-shadow: var(--shadow-float);
 }
 
+/* Solid, calm surfaces for Sheets & Popovers — prevents muddy background bleed-through */
+.surface-sheet {
+  background-color: var(--surface-solid);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 -10px 44px -10px rgba(0, 0, 0, 0.24);
+}
+
+.surface-popover {
+  background-color: var(--surface-solid);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 16px 42px -10px rgba(0, 0, 0, 0.2);
+}
+
+.bottom-nav-scrim {
+  background: linear-gradient(
+    to top,
+    var(--canvas) 22%,
+    color-mix(in srgb, var(--canvas) 82%, transparent) 62%,
+    transparent 100%
+  );
+}
+
+.snap-carousel {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+}
+.snap-carousel > * {
+  scroll-snap-align: start;
+}
+
 .frosted {
   -webkit-backdrop-filter: saturate(190%) blur(24px);
   backdrop-filter: saturate(190%) blur(24px);

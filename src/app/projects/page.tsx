@@ -37,7 +37,7 @@ export default async function ProjectsPage() {
         <header className="mx-auto max-w-4xl rounded-full liquid-glass px-3.5 h-13 flex items-center justify-between gap-3">
           <div className="inline-flex items-center gap-2.5 font-semibold text-sm tracking-tight min-w-0">
             <AppBrandIcon size="md" />
-            <span className="truncate">{t.appName}</span>
+            <span className="truncate">{t.projects.title}</span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <LocaleToggle locale={locale} />

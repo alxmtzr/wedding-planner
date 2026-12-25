@@ -332,11 +332,14 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await page.click('a:has-text("Locations vergleichen")');
   await expect(page).toHaveURL(/\/costs\/compare/);
   const compareUrl = page.url();
-  await expect(page.getByText("Schloss Seeblick")).toBeVisible();
-  await expect(page.getByText("Gutshof Sonnental")).toBeVisible();
-  await expect(page.getByText(/Extern \(Deko-Verleih\): Deko & Traubogen extern/)).toBeVisible();
-  await expect(page.getByText("Günstigstes")).toBeVisible();
-  await expect(page.getByText("Nicht enthalten").first()).toBeVisible();
+  const compareTable = page.locator("table");
+  await expect(compareTable.getByText("Schloss Seeblick")).toBeVisible();
+  await expect(compareTable.getByText("Gutshof Sonnental")).toBeVisible();
+  await expect(
+    compareTable.getByText(/Extern \(Deko-Verleih\): Deko & Traubogen extern/),
+  ).toBeVisible();
+  await expect(compareTable.getByText("Günstigstes")).toBeVisible();
+  await expect(compareTable.getByText("Nicht enthalten").first()).toBeVisible();
 
   const compareShot = shotPath("comparison-desktop.png");
   if (compareShot) await page.screenshot({ path: compareShot, fullPage: true });
@@ -352,6 +355,7 @@ test("full wedding planning flow, drag-and-drop, info popovers & mobile viewport
   await expect(page.locator(".sheet-content")).toBeHidden();
   await expect(page.getByText("Zuschuss Eltern Braut")).toBeVisible();
   await expect(page.getByTestId("costs-tab-contributions")).toContainText("−1.500");
+  await page.getByTestId("costs-tab-expenses").click();
   await expect(page.getByText("Eigenanteil")).toBeVisible();
   await expect(page.getByText(/3\.782.*− 1\.500/)).toBeVisible();
 

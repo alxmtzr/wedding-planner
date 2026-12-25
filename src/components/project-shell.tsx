@@ -8,7 +8,7 @@ import {
   ChevronDown,
   Euro,
   LayoutDashboard,
-  SlidersHorizontal,
+  Settings,
   UserCog,
   Users,
 } from "lucide-react";
@@ -93,7 +93,7 @@ export function ProjectShell({
     {
       href: `${base}/settings`,
       label: t.nav.settings,
-      icon: SlidersHorizontal,
+      icon: Settings,
       active: pathname.startsWith(`${base}/settings`),
     },
   ];
@@ -195,14 +195,7 @@ export function ProjectShell({
                   : "btn-secondary-glass text-[var(--muted)] hover:text-[var(--foreground)]"
               }`}
             >
-              <SlidersHorizontal className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/settings"
-              aria-label={t.nav.accountSettings}
-              className="pressable h-8 w-8 rounded-full btn-secondary-glass inline-flex items-center justify-center text-[var(--muted)] hover:text-[var(--foreground)]"
-            >
-              <UserCog className="h-4 w-4" />
+              <Settings className="h-4 w-4" />
             </Link>
           </div>
         </div>
@@ -218,11 +211,15 @@ export function ProjectShell({
         </div>
       </main>
 
-      {/* Mobile iOS 26 Floating 4-Tab Liquid Glass Capsule (minimizes smoothly on scroll down) */}
+      {/* Mobile iOS 26 Bottom Fade Scrim + Floating 4-Tab Liquid Glass Capsule */}
+      <div
+        aria-hidden="true"
+        className="md:hidden pointer-events-none fixed inset-x-0 bottom-0 h-24 z-20 bottom-nav-scrim"
+      />
       <nav
         aria-label="Primary"
         className={`md:hidden fixed inset-x-4 bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-30 rounded-full liquid-glass px-1.5 py-1 transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${
-          tabMinimized ? "translate-y-2 scale-[0.94] opacity-90" : "translate-y-0 scale-100 opacity-100"
+          tabMinimized ? "opacity-95" : "opacity-100"
         }`}
       >
         <div className="grid grid-cols-4 gap-1">

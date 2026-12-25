@@ -56,6 +56,8 @@ export function CompareClient({
     (cid) => (defaultExternalCosts[cid] ?? 0) > 0,
   );
   const [fairMode, setFairMode] = useState(hasInitialExternal);
+  const [mobileLeftId, setMobileLeftId] = useState(offers[0]?.id ?? "");
+  const [mobileRightId, setMobileRightId] = useState(offers[1]?.id ?? "");
   const [externalInputs, setExternalInputs] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
     for (const [cid, cents] of Object.entries(defaultExternalCosts)) {
@@ -93,34 +95,34 @@ export function CompareClient({
     .map((cid) => catNameById.get(cid) ?? cid)
     .join(", ");
 
+  const mobilePair = useMemo(() => {
+    const left = offers.find((o) => o.id === mobileLeftId) ?? offers[0];
+    const right =
+      offers.find((o) => o.id === mobileRightId && o.id !== left?.id) ??
+      offers.find((o) => o.id !== left?.id) ??
+      offers[1];
+    return [left, right].filter(Boolean) as ComparableOfferView[];
+  }, [offers, mobileLeftId, mobileRightId]);
+
   return (
     <div className="space-y-4 min-w-0">
       {baseTable.uncoveredCategoryIds.length > 0 ? (
-        <Card className="p-4 sm:p-5 space-y-3.5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1 max-w-2xl min-w-0">
-              <p className="text-sm font-semibold inline-flex items-center gap-2">
-                <span className="h-7 w-7 rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] inline-flex items-center justify-center shrink-0">
-                  <Scale className="h-3.5 w-3.5" />
-                </span>
-                <span>{tr(t.costs.uncoveredNotice, { categories: uncoveredNames })}</span>
-              </p>
-              <p className="text-xs text-[var(--muted)] leading-relaxed">
-                {t.costs.fairCompareHint}
-              </p>
+        <Card className="p-3.5 sm:p-4 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <Scale className="h-4 w-4 text-[var(--muted)] shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold truncate">{t.costs.fairCompareToggle}</p>
+                <p className="text-[11px] text-[var(--muted)] truncate">{uncoveredNames}</p>
+              </div>
             </div>
-
-            <div className="inline-flex items-center gap-2 rounded-full glass-inset px-3.5 py-2 text-xs font-semibold">
-              <label className="inline-flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={fairMode}
-                  onChange={(e) => setFairMode(e.target.checked)}
-                  className="ios-switch shrink-0"
-                />
-                <span>{t.costs.fairCompareToggle}</span>
-              </label>
-            </div>
+            <input
+              type="checkbox"
+              aria-label={t.costs.fairCompareToggle}
+              checked={fairMode}
+              onChange={(e) => setFairMode(e.target.checked)}
+              className="ios-switch shrink-0"
+            />
           </div>
 
           {fairMode ? (
@@ -144,7 +146,120 @@ export function CompareClient({
         </Card>
       ) : null}
 
-      <Card className="overflow-x-auto max-w-full">
+      {/* Mobile Apple-style 2-column side-by-side comparison */}
+      <div className="md:hidden space-y-3">
+        {offers.length > 2 ? (
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              aria-label="Angebot 1"
+              value={mobilePair[0]?.id ?? ""}
+              onChange={(e) => setMobileLeftId(e.target.value)}
+              className="h-9 px-3 rounded-full glass-input text-base font-medium truncate"
+            >
+              {offers.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.vendorName}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Angebot 2"
+              value={mobilePair[1]?.id ?? ""}
+              onChange={(e) => setMobileRightId(e.target.value)}
+              className="h-9 px-3 rounded-full glass-input text-base font-medium truncate"
+            >
+              {offers.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.vendorName}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+
+        <Card className="overflow-hidden divide-y divide-[var(--separator)]">
+          {/* Header Pair */}
+          <div className="grid grid-cols-2 divide-x divide-[var(--separator)]">
+            {mobilePair.map((o) => {
+              const isCheapest = table.cheapestOfferIds.includes(o.id);
+              const effTotal = table.effectiveTotals[o.id];
+              const effGuest = table.effectivePerGuest[o.id];
+              return (
+                <div key={o.id} className="p-3.5 space-y-1.5 min-w-0">
+                  <Link
+                    href={`/p/${projectId}/offers/${o.id}`}
+                    className="block text-sm font-semibold tracking-tight truncate"
+                  >
+                    {o.vendorName}
+                  </Link>
+                  <p className="text-lg font-semibold tabular">
+                    {formatMoney(effTotal, locale)}
+                  </p>
+                  <p className="text-[11px] text-[var(--muted)] tabular truncate">
+                    {effGuest !== null ? `${formatMoney(effGuest, locale)} / Gast` : ""}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    {isCheapest ? (
+                      <span className="text-[var(--ok)] font-medium">
+                        {t.costs.cheapestBadge}
+                      </span>
+                    ) : table.differenceToCheapest[o.id] > 0 ? (
+                      <span className="text-[var(--warn)] font-medium tabular">
+                        +{formatMoney(table.differenceToCheapest[o.id], locale)}
+                      </span>
+                    ) : null}
+                    {o.rating ? (
+                      <span className="inline-flex items-center gap-0.5 text-[var(--muted)] tabular">
+                        · ★ {o.rating}
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Category Rows */}
+          {table.rows.map((row) => (
+            <div key={row.categoryId}>
+              <div className="px-3.5 py-1.5 bg-[var(--surface-subtle)]/55 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+                {catNameById.get(row.categoryId) ?? row.categoryId}
+              </div>
+              <div className="grid grid-cols-2 divide-x divide-[var(--separator)]">
+                {mobilePair.map((o) => {
+                  const val = row.cells[o.id];
+                  const extVal = row.externalCells[o.id];
+                  const lowest = row.lowestOfferIds.includes(o.id);
+                  return (
+                    <div key={o.id} className="p-3 text-xs space-y-0.5 min-w-0">
+                      {val === 0 ? (
+                        <span className="text-[var(--ok)] font-medium">
+                          {t.costs.includedNoExtra}
+                        </span>
+                      ) : val !== null ? (
+                        <p className={`tabular font-semibold ${lowest ? "text-[var(--ok)]" : ""}`}>
+                          {formatMoney(val, locale)}
+                        </p>
+                      ) : (
+                        <p className="text-[var(--muted)]">
+                          {extVal !== null
+                            ? tr(t.costs.externalFallbackBadge, {
+                                amount: formatMoney(extVal, locale, false),
+                              })
+                            : t.costs.notIncluded}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </Card>
+      </div>
+
+      {/* Desktop Full Table */}
+      <Card className="hidden md:block overflow-x-auto max-w-full">
         <table className="w-full min-w-[480px] text-sm border-collapse">
           <thead>
             <tr className="hairline-b bg-[var(--surface-subtle)]/40">
